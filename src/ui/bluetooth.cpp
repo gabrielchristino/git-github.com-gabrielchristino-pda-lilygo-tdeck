@@ -186,7 +186,7 @@ void Shell::buildRemotePeers() {
         if(remotePeers_.empty()) label("Selecione Parear novo.\nNo celular/PC, procure\nT-Deck PDA no Bluetooth.",28);
         for(size_t i=0;i<remotePeers_.size() && i<3;++i) {
             const auto &peer=remotePeers_[i];
-            auto *use=button(peer.name+(peer.connected?" [on]":peer.selected?" *":""),0,24+int(i)*31,198,usePeerAction|i);
+            auto *use=button(peer.name+(peer.selected?" *":"")+(peer.connected?" [on]":""),0,24+int(i)*31,198,usePeerAction|i);
             if(peer.selected) lv_obj_add_state(use,LV_STATE_CHECKED);
             button("Nome",204,24+int(i)*31,96,editPeerAction|i);
         }

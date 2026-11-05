@@ -16,17 +16,31 @@ procurar um segundo destino.
 4. Para alternar, abra **Aparelhos** e selecione a linha do destino desejado.
    Retorne por **Teclado** e aguarde **Conectado** para digitar.
 
-Os dois vínculos ficam salvos, com **uma conexão ativa por vez**. `*` identifica
-o destino escolhido e `[on]` identifica a conexão pronta. Quando o destino
-estiver desligado, fora de alcance ou sem aceitar reconexão, o T-Deck permanece
+Os vínculos ficam salvos, com **até três conexões simultâneas**. Somente o
+destino escolhido recebe teclado e mouse. `*` identifica o destino escolhido
+e `[on]` identifica cada conexão autenticada; até três aparelhos podem mostrar
+`[on]` ao mesmo tempo. Quando o destino estiver desligado, fora de alcance ou
+sem aceitar reconexão, o T-Deck permanece
 aguardando esse destino; não troca automaticamente para o outro. Alguns
 sistemas exigem selecionar **Conectar** no próprio destino para retomar a
 conexão. Selecionar uma linha no T-Deck não consegue ligar o Bluetooth do host.
+
+Selecionar outro destino libera os reports anteriores e preserva as conexões.
+Cada link mantém autenticação e assinaturas próprias; as notificações HID
+são endereçadas somente à conexão selecionada. A alternância entre PC,
+notebook e celular foi confirmada pelo usuário. Histórico das correções,
+evidências e limites: [Validação Bluetooth de 05/11/2026](VALIDACAO-BLUETOOTH.md).
 
 Há até **três vínculos salvos**. Em **Nome > Esquecer**, confirme para remover
 somente aquele vínculo. Para parear novamente do zero, remova também o
 cadastro **T-Deck PDA** no Bluetooth do PC/celular. A operação não apaga os
 documentos do PDA nem os demais vínculos.
+
+O armazenamento de notificações (CCCDs) reserva 24 registros para os três
+aparelhos. Se faltar espaço, a gravação falha e os vínculos existentes são
+preservados; a biblioteca não pode apagar um aparelho para cadastrar outro.
+O diagnóstico `BT STORE` mostra o total de CCCDs e a indicação de falta de
+espaço; `KIND=18` identifica uma gravação recusada por capacidade.
 
 A lista mostra identidades já pareadas, não uma varredura de aparelhos
 próximos. O nome inicial é `Aparelho` com o final do endereço; os nomes
@@ -36,7 +50,7 @@ mostra a identidade completa para distinguir aparelhos com nomes iguais.
 O nome e o destino selecionado são salvos em NVS separadamente dos documentos.
 Ao sair do app, os vínculos continuam guardados. Reabrir ou reiniciar mantém
 o destino escolhido. **Parear novo** libera o cadastro de um aparelho ainda
-desconhecido e rejeita a reconexão dos anteriores durante esse cadastro.
+desconhecido e mantém as conexões autenticadas dos aparelhos anteriores.
 Após dois minutos sem um novo vínculo, retorna ao destino anterior, se houver.
 Sair e reabrir o app também retorna ao destino salvo. Sem vínculo anterior,
 o app continua disponível para o primeiro pareamento enquanto estiver aberto.
@@ -49,8 +63,8 @@ teclas voltam a funcionar como entradas remotas.
 Configure o teclado físico do aparelho de destino como **Inglês (US)** para
 que os símbolos correspondam ao teclado do T-Deck. Acentos e layout ABNT2 ainda
 não são implementados. O perfil é BLE HID: o destino precisa aceitar teclado
-e mouse Bluetooth Low Energy. A compatibilidade real depende do aparelho e
-ainda precisa ser testada com este firmware.
+e mouse Bluetooth Low Energy. PC, notebook e celular usados na validação
+funcionaram; a compatibilidade com outros aparelhos precisa de teste próprio.
 
 | Controle | Ação no aparelho conectado |
 | --- | --- |
@@ -61,7 +75,7 @@ ainda precisa ser testada com este firmware.
 | Botão Direito na tela | Clique direito |
 | Botão Arrastar na tela | Alterna manter o botão esquerdo pressionado |
 | Rolar + / Rolar - na tela | Rola para cima / baixo |
-| Segurar a bola por 700 ms ou tocar na casa | Sai do app e desconecta |
+| Segurar a bola por 700 ms ou tocar na casa | Sai do app e suspende o envio; mantém as conexões existentes |
 
 O painel tem quatro abas touch:
 
@@ -88,10 +102,12 @@ recebidos são convertidos em Ctrl+letra, exceto os controles dedicados acima;
 Shift+$ (byte 0x04) é reservado para enviar `=`. Modificadores, setas e teclas
 de função estão no painel touch. WASD sempre digita neste app.
 
-O Bluetooth só anuncia enquanto o app está aberto. Após uma desconexão, volta
-a anunciar para o destino escolhido. Para trocar, selecione outro vínculo em
-**Aparelhos**; o firmware libera os reports de teclado/mouse e desconecta o
-anterior antes de aceitar o próximo. O vínculo é salvo pelo
+O Bluetooth só anuncia enquanto o app está aberto. Os aparelhos já pareados
+podem reconectar e permanecer conectados, independentemente do destino
+selecionado. Para trocar, selecione outro vínculo em **Aparelhos**; o firmware
+libera os reports anteriores e encaminha os próximos somente à conexão
+selecionada. Sair do app interrompe anúncios e envio de teclas, preservando
+as conexões existentes. O vínculo é salvo pelo
 NimBLE em NVS; sair do app não apaga o pareamento. O pareamento usa bonding,
 criptografia e o método Just Works, sem digitação de PIN.
 
@@ -103,8 +119,8 @@ Para teclados físicos no Android, consulte o
 ## Compilar, instalar e validar
 
 O build usa NimBLE-Arduino 1.4.3 fixado em `platformio.ini`, com apenas os papéis
-de periférico/anunciante e uma conexão. Isso reduz o tamanho do firmware para
-manter o mapa offline e a partição atual.
+de periférico/anunciante e até três conexões. O encaminhamento HID usa
+notificação explícita por handle, sem broadcast para os demais aparelhos.
 Os dados do mapa e os nomes usam a compactação sem perda descrita em
 [Uso de memória](MEMORIA.md); coordenadas, nomes e endereços permanecem completos.
 
@@ -114,19 +130,15 @@ salvo, e `PDA BT MANAGE` abre a mesma tela de aparelhos quando o app Bluetooth
 estiver aberto. `PDA HOME` sai do app inclusive quando Escape é uma tecla remota.
 Esses comandos não fazem varredura e não geram teclas no host.
 
-A revisão de destinos de 03/11/2026 compila com 5.221.377 bytes de aplicativo
-(79,7% da partição) e 37.976 bytes de RAM estática. A imagem de 5.221.744 bytes
-foi gravada na COM4 com hash verificado:
-`b96a81ee2b68f638af7543074a88600d323169b47d35320bd8386e49a9d14095`.
 Os testes de `bluetooth_peers_test.cpp` exercitam a implementação HAL com um
-transporte simulado: troca de identidade, liberação dos reports, callbacks
-atrasados, falha de gravação, endereços privados, persistência, limite de três
-vínculos, timeout de cadastro e falha no filtro sem aceitar outro destino.
+transporte simulado: conexões simultâneas, destino das notificações,
+assinaturas, autenticação, perda de link, liberação dos reports, callbacks
+atrasados, falha de gravação, endereços privados, limite de três vínculos,
+timeout de cadastro e lotação do armazenamento sem exclusão automática.
 O simulador testa seleção, rótulos e exclusão com confirmação por teclado.
-No aparelho, a lista dos dois vínculos antigos, seleção por identidade,
-navegação e preferência após reiniciar passaram. Esses vínculos foram depois
-apagados a pedido do usuário para refazer o cadastro; isso não comprova ainda
-a reconexão alternada com dois hosts disponíveis.
+O diagnóstico `bt-log` mostra `LINKS` com a quantidade de conexões mantidas,
+`KIND=15` com o sucesso do anúncio, `KIND=17` para falhas de envio HID
+direcionado e `BT STORE` para a capacidade utilizada.
 
 ```powershell
 python -m platformio run -e tdeck

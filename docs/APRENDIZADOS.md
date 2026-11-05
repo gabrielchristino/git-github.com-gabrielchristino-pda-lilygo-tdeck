@@ -1,8 +1,43 @@
 # Aprendizados consolidados
 
-Este documento preserva as decisões das rodadas de IA e integração. Protótipos,
-modelos antigos e relatórios repetidos foram removidos; o procedimento mantido
-está em [IA.md](IA.md). Os logs locais ficam fora do Git em `build/`.
+Este documento preserva decisões de IA, interface e integração com o hardware.
+Protótipos, modelos antigos e relatórios repetidos foram removidos; os
+procedimentos de IA estão em [IA.md](IA.md). Os logs locais ficam fora do Git
+em `build/`.
+
+## Bluetooth e capacidade de pareamento
+
+- O Windows reconectava após reiniciar o PC, mas falhava ao voltar do celular.
+  Preservar as conexões dos aparelhos e alternar somente o destino dos reports
+  eliminou a necessidade de reconectar durante cada troca. O usuário validou
+  a alternância entre PC, notebook e celular.
+- Na NimBLE-Arduino 1.4.3, `notify()` transmite para todos os inscritos. Com
+  vários hosts, os reports precisam usar o handle da conexão escolhida e
+  verificar autenticação e assinatura de teclado/mouse de cada conexão.
+- Número de conexões, número de bonds e quantidade de CCCDs são limites
+  diferentes. Aumentar apenas as conexões deixou o limite padrão de oito
+  CCCDs insuficiente: os três aparelhos usam dez registros neste ensaio.
+- O callback padrão de armazenamento apaga o bond mais antigo quando falta
+  espaço, inclusive para CCCDs. A versão atual reserva 24 CCCDs e recusa a
+  gravação sem excluir vínculos. Os testes cobrem lotação dos registros de
+  segurança e das assinaturas.
+- Testes simulados comprovam roteamento e tratamento de falhas; a validação
+  física comprova a compatibilidade dos aparelhos usados. Quedas espontâneas,
+  outros sistemas e novos adaptadores ainda exigem seus próprios testes.
+
+## Experimento encerrado: teclado USB externo
+
+- O AJAZZ AKS068 expõe uma interface HID boot compatível com o parser testado,
+  e o protótipo USB host compilou. Isso não comprovou alimentação nem
+  enumeração do teclado no T-Deck.
+- O [esquema oficial do T-Deck original](https://github.com/Xinyuan-LilyGO/T-Deck/blob/master/schematic/schematic.pdf)
+  mostra CC1/CC2 como sink, com resistores de 5,1 kΩ, e não fornece 5 V ao
+  periférico pela bateria. Um cabo USB-C direto não atende à ligação desejada;
+  seria necessária uma adaptação de alimentação e papel USB.
+- O usuário descartou essa adaptação. Código, variante de compilação, testes,
+  status de interface e instruções do protótipo foram removidos. O produto
+  mantido usa o teclado original e o trackball como entradas Bluetooth, com
+  USB CDC para diagnóstico; não recebe teclados USB externos.
 
 ## Modelo pequeno e funções do produto
 

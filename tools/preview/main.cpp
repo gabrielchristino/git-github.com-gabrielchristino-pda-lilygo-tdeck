@@ -595,7 +595,7 @@ int main() {
     remote.peers=[](){ return pairedPeers; };
     remote.selectPeer=[](const std::string &id) {
         chosenPeer=id; remoteConnected=false;
-        for(auto &peer:pairedPeers) { peer.selected=peer.id==id; peer.connected=false; }
+        for(auto &peer:pairedPeers) { peer.selected=peer.id==id; if(peer.selected) remoteConnected=peer.connected; }
         return true;
     };
     remote.pairNew=[](){ ++pairRequests; return pairedPeers.size()<3; };
@@ -622,6 +622,9 @@ int main() {
     click("Celular");
     require(chosenPeer=="phone" && !remoteConnected,"peer selection uses stable identity and waits for host");
     remoteConnected=true; pairedPeers[1].connected=true; pump(600);
+    require(findButton(lv_scr_act(),"Computador [on]") && findButton(lv_scr_act(),"Celular * [on]"),"both live links show connection and selected destination separately");
+    click("Computador [on]"); require(remoteConnected,"selecting a live PC does not wait for reconnection");
+    click("Celular [on]"); require(remoteConnected,"selecting a live phone preserves the PC link");
     click("Teclado"); type("a"); lastRemoteKey(4,0);
     click("Aparelhos"); click("Nome"); click("Aparelho");
     require(pairedPeers[0].id=="pc" && pairedPeers[0].name=="Aparelho","rename changes label without changing identity");

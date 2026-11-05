@@ -5,17 +5,27 @@
 #include <atomic>
 #include <Preferences.h>
 #include "nimble/nimble/host/include/host/ble_store.h"
+#include "nimble/nimble/host/include/host/ble_gatt.h"
+#include "nimble/nimble/host/include/host/ble_hs_mbuf.h"
 
 namespace pda { namespace hal {
 namespace {
 NimBLEServer *server = nullptr;
 NimBLEHIDDevice *hid = nullptr;
 NimBLECharacteristic *keyboard = nullptr, *mouse = nullptr;
-std::atomic<uint16_t> connection{0xffff};
-std::atomic<bool> active{false}, linked{false}, authenticated{false}, advertiseAgain{false};
-std::atomic<bool> switching{false}, pairing{false}, admitted{false}, pairedPending{false};
+std::atomic<bool> active{false}, advertiseAgain{false}, pairing{false};
+std::atomic<bool> resetDrag{false};
+std::atomic<bool> storeFull{false};
 portMUX_TYPE peerMux=portMUX_INITIALIZER_UNLOCKED;
-uint64_t targetId=0, connectedId=0;
+uint64_t targetId=0, pendingBond=0;
+constexpr size_t maxLinks=3;
+struct Link {
+    uint16_t handle=0xffff;
+    uint64_t id=0;
+    bool authenticated=false, candidate=false, revoked=false;
+    uint8_t subscriptions=0;
+};
+Link links[maxLinks];
 ::Preferences peerSettings;
 bool settingsReady=false;
 uint32_t pairingAt=0, lastAdvertise=0;
@@ -29,6 +39,16 @@ void trace(uint8_t kind,uint16_t handle,int value,uint64_t id=0) {
     portENTER_CRITICAL(&peerMux);
     traces[traceCount++%24]={at,value,handle,kind,id};
     portEXIT_CRITICAL(&peerMux);
+}
+int preserveBonds(ble_store_status_event *event,void *) {
+    if(event && event->event_code==BLE_STORE_EVENT_FULL) return 0;
+    // NimBLE's default round-robin handler deletes an existing bond even for
+    // CCCD exhaustion. Refuse the write instead; forgetting is always explicit.
+    if(event && event->event_code==BLE_STORE_EVENT_OVERFLOW) {
+        storeFull=true;
+        trace(18,0xffff,event->overflow.obj_type);
+    }
+    return BLE_HS_ESTORE_CAP;
 }
 int traceGap(ble_gap_event *event,void *) {
     switch(event->type) {
@@ -45,9 +65,21 @@ uint64_t identity(const NimBLEAddress &address) {
 }
 NimBLEAddress addressOf(uint64_t id) { return NimBLEAddress(id&0xffffffffffffULL,uint8_t(id>>48)); }
 uint64_t target() { portENTER_CRITICAL(&peerMux); const auto id=targetId; portEXIT_CRITICAL(&peerMux); return id; }
-uint64_t peer() { portENTER_CRITICAL(&peerMux); const auto id=connectedId; portEXIT_CRITICAL(&peerMux); return id; }
 void setTarget(uint64_t id) { portENTER_CRITICAL(&peerMux); targetId=id; portEXIT_CRITICAL(&peerMux); }
-void setPeer(uint64_t id) { portENTER_CRITICAL(&peerMux); connectedId=id; portEXIT_CRITICAL(&peerMux); }
+Link linkFor(uint64_t id) {
+    Link result;
+    portENTER_CRITICAL(&peerMux);
+    for(const auto &link:links) if(id && link.id==id) { result=link; break; }
+    portEXIT_CRITICAL(&peerMux);
+    return result;
+}
+size_t linkCount() {
+    size_t count=0;
+    portENTER_CRITICAL(&peerMux);
+    for(const auto &link:links) if(link.handle!=0xffff) ++count;
+    portEXIT_CRITICAL(&peerMux);
+    return count;
+}
 std::string peerKey(uint64_t id) { return std::to_string(unsigned(id>>48))+":"+addressOf(id).toString(); }
 std::string labelKey(uint64_t id) {
     std::string key="n"; for(char c:peerKey(id)) if(c!=':') key+=c; return key;
@@ -91,75 +123,120 @@ uint8_t reportMap[] = {
     0x05,0x01, 0x09,0x30, 0x09,0x31, 0x09,0x38,
     0x15,0x81, 0x25,0x7F, 0x75,0x08, 0x95,0x03, 0x81,0x06, 0xC0,0xC0
 };
-bool ready() { return active && linked && authenticated && !switching; }
+bool ready() { return active && !pairing && linkFor(target()).authenticated; }
 class ServerCallbacks : public NimBLEServerCallbacks {
     void onConnect(NimBLEServer *s, ble_gap_conn_desc *desc) override {
-        connection = desc->conn_handle;
-        authenticated = false; admitted=false; linked = true;
         const NimBLEAddress address(desc->peer_id_addr);
-        const auto id=identity(address); setPeer(id);
-        trace(1,desc->conn_handle,int(bool(active))|int(bool(switching))<<1|int(bool(pairing))<<2|int(NimBLEDevice::isBonded(address))<<3,id);
-        // Filtering at the controller prevents a previously paired host from
-        // stealing the connection; recheck identity before allowing HID too.
-        if (!active || switching || (pairing?NimBLEDevice::isBonded(address):id!=target())) {
+        const auto id=identity(address);
+        const bool bonded=NimBLEDevice::isBonded(address);
+        trace(1,desc->conn_handle,int(bool(active))|int(bool(pairing))<<2|int(bonded)<<3,id);
+        if (!active || (!bonded && (!pairing || NimBLEDevice::getNumBonds()>=int(maxLinks)))) {
             s->disconnect(desc->conn_handle); return;
         }
-        admitted=true;
+        bool stored=false;
+        portENTER_CRITICAL(&peerMux);
+        for(auto &link:links) if(link.handle==0xffff) {
+            link.handle=desc->conn_handle; link.id=id; link.candidate=!bonded;
+            stored=true; break;
+        }
+        portEXIT_CRITICAL(&peerMux);
+        if(!stored) { s->disconnect(desc->conn_handle); return; }
+        advertiseAgain=true;
         NimBLEDevice::startSecurity(desc->conn_handle);
     }
-    void onDisconnect(NimBLEServer *) override {
-        trace(3,connection,0,peer());
-        linked = false; authenticated = false; admitted=false; setPeer(0); advertiseAgain = true;
+    void onDisconnect(NimBLEServer *, ble_gap_conn_desc *desc) override {
+        trace(3,desc->conn_handle,0,identity(NimBLEAddress(desc->peer_id_addr)));
+        portENTER_CRITICAL(&peerMux);
+        for(auto &link:links) if(link.handle==desc->conn_handle) {
+            if(link.id==targetId) resetDrag=true;
+            if(pendingBond==link.id) pendingBond=0;
+            link=Link(); break;
+        }
+        portEXIT_CRITICAL(&peerMux);
+        advertiseAgain = true;
     }
     void onAuthenticationComplete(ble_gap_conn_desc *desc) override {
-        if(desc->conn_handle!=connection || !linked) return;
         const auto id=identity(NimBLEAddress(desc->peer_id_addr));
-        trace(2,desc->conn_handle,int(desc->sec_state.encrypted)|int(desc->sec_state.bonded)<<1|int(bool(active))<<2|
-            int(bool(switching))<<3|int(bool(admitted))<<4|int(bool(pairing))<<5|int(id==target())<<6,id);
-        authenticated = desc->sec_state.encrypted && desc->sec_state.bonded && active && !switching && admitted && (pairing || id==target());
-        if (!authenticated) server->disconnect(desc->conn_handle);
-        else { setPeer(id); if(pairing) pairedPending=true; }
+        bool found=false, accepted=false;
+        portENTER_CRITICAL(&peerMux);
+        for(auto &link:links) if(link.handle==desc->conn_handle) {
+            found=true;
+            accepted=!link.revoked && desc->sec_state.encrypted && desc->sec_state.bonded &&
+                (!link.candidate || pairing) && (link.candidate || link.id==id);
+            if(accepted) link.id=id;
+            link.authenticated=accepted;
+            if(accepted && link.candidate && pairing) pendingBond=id;
+            break;
+        }
+        portEXIT_CRITICAL(&peerMux);
+        trace(2,desc->conn_handle,int(accepted),id);
+        if(found && !accepted) server->disconnect(desc->conn_handle);
     }
 } serverCallbacks;
+class ReportCallbacks : public NimBLECharacteristicCallbacks {
+    void onSubscribe(NimBLECharacteristic *characteristic, ble_gap_conn_desc *desc, uint16_t value) override {
+        const uint8_t mask=characteristic==keyboard?1:2;
+        portENTER_CRITICAL(&peerMux);
+        for(auto &link:links) if(link.handle==desc->conn_handle) {
+            if(value&1) link.subscriptions|=mask;
+            else link.subscriptions&=uint8_t(~mask);
+            break;
+        }
+        portEXIT_CRITICAL(&peerMux);
+    }
+} reportCallbacks;
+void sendReport(NimBLECharacteristic *characteristic,const uint8_t *data,size_t size) {
+    if(!ready()) return;
+    const auto link=linkFor(target());
+    const uint8_t mask=characteristic==keyboard?1:2;
+    if(!link.authenticated || !(link.subscriptions&mask)) return;
+    // NimBLE 1.4 notify() broadcasts to every subscribed host. Address the
+    // selected connection explicitly; never broadcast keyboard/mouse reports.
+    auto *buffer=ble_hs_mbuf_from_flat(data,size);
+    if(!buffer) { trace(17,link.handle,-1,link.id); return; }
+    const int result=ble_gattc_notify_custom(link.handle,characteristic->getHandle(),buffer);
+    if(result) trace(17,link.handle,result,link.id);
+}
 void mouseReport(uint8_t buttons, int x = 0, int y = 0, int wheel = 0) {
     if (!ready()) return;
     auto clamp = [](int n) { return uint8_t(int8_t(n < -127 ? -127 : n > 127 ? 127 : n)); };
     uint8_t report[] = {buttons, clamp(x), clamp(y), clamp(wheel)};
-    mouse->setValue(report, sizeof(report)); mouse->notify();
+    sendReport(mouse,report,sizeof(report));
 }
 void releaseReports() {
     if(ready()) {
         mouseReport(0);
-        uint8_t release[8]={}; keyboard->setValue(release,sizeof(release)); keyboard->notify();
+        uint8_t release[8]={}; sendReport(keyboard,release,sizeof(release));
         delay(10);
     }
     dragging=false;
 }
 void changeDestination(uint64_t id,bool newPair) {
-    releaseReports(); switching=true; pairing=newPair; pairedPending=false;
+    releaseReports(); pairing=newPair;
+    portENTER_CRITICAL(&peerMux); pendingBond=0; portEXIT_CRITICAL(&peerMux);
     setTarget(id); targetName=id?peerName(id):""; pairingAt=millis(); advertiseError.clear();
     server->getAdvertising()->stop();
-    if(linked) server->disconnect(connection);
     advertiseAgain=true;
 }
 std::vector<BluetoothPeer> peers() {
     std::vector<BluetoothPeer> result;
     if(!server) return result;
-    const auto selected=target(), connected=peer();
+    const auto selected=target();
     for(const auto &address:bondedPeers()) {
         const auto id=identity(address); BluetoothPeer p;
         p.id=peerKey(id); p.name=peerName(id); p.selected=!pairing && selected==id;
-        p.connected=ready() && connected==id; result.push_back(p);
+        p.connected=linkFor(id).authenticated; result.push_back(p);
     }
     return result;
 }
 bool selectPeer(const std::string &key) {
     const auto id=findPeer(key); if(!id || !active || !remember(id)) return false;
-    if(!pairing && target()==id && ready() && peer()==id) return true;
+    if(!pairing && target()==id && ready()) return true;
     changeDestination(id,false); return true;
 }
 bool pairNew() {
     if(!server || !active || NimBLEDevice::getNumBonds()>=3) return false;
+    storeFull=false;
     // Keep the previous target in NVS so a cancelled/expired pairing returns to it.
     changeDestination(0,true); return true;
 }
@@ -172,9 +249,17 @@ bool renamePeer(const std::string &key,const std::string &name) {
 }
 bool forgetPeer(const std::string &key) {
     const auto id=findPeer(key); if(!id || !active) return false;
-    releaseReports(); switching=true; server->getAdvertising()->stop();
-    if(linked) server->disconnect(connection);
+    if(target()==id) releaseReports();
+    server->getAdvertising()->stop();
+    const auto link=linkFor(id);
+    if(link.handle!=0xffff) {
+        portENTER_CRITICAL(&peerMux);
+        for(auto &live:links) if(live.handle==link.handle) { live.authenticated=false; live.revoked=true; }
+        portEXIT_CRITICAL(&peerMux);
+        server->disconnect(link.handle);
+    }
     if(!NimBLEDevice::deleteBond(addressOf(id))) { advertiseAgain=true; return false; }
+    storeFull=false;
     if(settingsReady) peerSettings.remove(labelKey(id).c_str());
     auto selected=target(); if(selected==id || !selected) selected=firstPeer();
     const bool saved=remember(selected);
@@ -187,13 +272,13 @@ void enable(bool on) {
         active = false; dragging = false;
         if (server) {
             server->getAdvertising()->stop();
-            if (linked) server->disconnect(connection);
         }
         return;
     }
     active = true; dragging = false;
     if (!server) {
         NimBLEDevice::init("T-Deck PDA");
+        ble_hs_cfg.store_status_cb=preserveBonds;
         NimBLEDevice::setCustomGapHandler(traceGap);
         NimBLEDevice::setSecurityAuth(true, false, true);
         NimBLEDevice::setSecurityIOCap(BLE_HS_IO_NO_INPUT_OUTPUT);
@@ -202,6 +287,7 @@ void enable(bool on) {
         hid = new NimBLEHIDDevice(server);
         keyboard = hid->inputReport(1); hid->outputReport(1);
         mouse = hid->inputReport(2);
+        keyboard->setCallbacks(&reportCallbacks); mouse->setCallbacks(&reportCallbacks);
         hid->manufacturer()->setValue("T-Deck PDA");
         hid->pnp(0x02, 0, 0, 0x0100);
         hid->hidInfo(0, 1); hid->reportMap(reportMap, sizeof(reportMap));
@@ -219,20 +305,20 @@ void enable(bool on) {
 }
 const char *status() {
     if (!active) return "Bluetooth desligado";
+    if(storeFull) return "Memória Bluetooth cheia; vínculos preservados";
     if(!advertiseError.empty()) return advertiseError.c_str();
-    if(switching) return "Trocando destino...";
-    if(pairing) return linked?"Pareando novo...":"Parear novo: procure T-Deck PDA";
+    if(pairing) return "Parear novo: procure T-Deck PDA";
     static std::string text;
-    text=(ready()?(dragging?"Arrastando: ":"Conectado: "):linked?"Pareando: ":"Aguardando: ")+targetName;
+    text=(ready()?(dragging?"Arrastando: ":"Conectado: "):linkFor(target()).handle!=0xffff?"Pareando: ":"Aguardando: ")+targetName;
     return text.c_str();
 }
 void key(uint8_t usage, uint8_t modifier) {
     if (!ready()) return;
     uint8_t report[8] = {modifier, 0, usage, 0, 0, 0, 0, 0};
-    keyboard->setValue(report, sizeof(report)); keyboard->notify();
+    sendReport(keyboard,report,sizeof(report));
     delay(8);
     uint8_t release[8] = {};
-    keyboard->setValue(release, sizeof(release)); keyboard->notify();
+    sendReport(keyboard,release,sizeof(release));
 }
 void input(const InputEvent &event) {
     if (!ready()) return;
@@ -266,38 +352,54 @@ BluetoothRemote bluetoothRemote() {
     return result;
 }
 void bluetoothPoll() {
-    if(!active) {
-        if(linked) server->disconnect(connection);
-        return;
+    if(resetDrag.exchange(false)) dragging=false;
+    if(!active) return;
+    uint64_t pending=0;
+    portENTER_CRITICAL(&peerMux); pending=pendingBond; portEXIT_CRITICAL(&peerMux);
+    if(pairing && pending && linkFor(pending).authenticated && NimBLEDevice::isBonded(addressOf(pending))) {
+        portENTER_CRITICAL(&peerMux);
+        pendingBond=0;
+        for(auto &link:links) if(link.id==pending) link.candidate=false;
+        portEXIT_CRITICAL(&peerMux);
+        setTarget(pending); targetName=peerName(pending); pairing=false; advertiseAgain=true;
+        if(!remember(pending)) advertiseError="Destino salvo apenas nesta sessão";
     }
-    if(pairedPending && ready()) {
-        const auto id=peer();
-        if(NimBLEDevice::isBonded(addressOf(id))) {
-            pairedPending=false; setTarget(id); targetName=peerName(id); pairing=false;
-            if(!remember(id)) advertiseError="Destino salvo apenas nesta sessão";
+    if(pairing && uint32_t(millis()-pairingAt)>=120000) {
+        uint16_t expired[maxLinks]; size_t count=0;
+        portENTER_CRITICAL(&peerMux);
+        for(auto &link:links) if(link.handle!=0xffff && link.candidate) {
+            expired[count++]=link.handle; link.authenticated=false; link.revoked=true;
         }
-    }
-    if(pairing && !linked && uint32_t(millis()-pairingAt)>=120000) {
+        portEXIT_CRITICAL(&peerMux);
+        for(size_t i=0;i<count;++i) server->disconnect(expired[i]);
         const auto saved=settingsReady?findPeer(peerSettings.getString("target","").c_str()):0;
         const auto next=saved?saved:firstPeer();
         if(next) changeDestination(next,false);
         else { pairingAt=millis(); } // First pairing has no previous target to restore.
     }
-    if(advertiseAgain && !linked && uint32_t(millis()-lastAdvertise)>=250) {
-        advertiseAgain=false; lastAdvertise=millis(); dragging=false;
+    if(advertiseAgain && uint32_t(millis()-lastAdvertise)>=250) {
+        advertiseAgain=false; lastAdvertise=millis();
         auto *advertising=server->getAdvertising(); advertising->stop();
+        if(linkCount()>=maxLinks) return;
         bool configured=true;
-        if(pairing) advertising->setScanFilter(false,false);
+        advertising->setAdvertisementType(BLE_GAP_CONN_MODE_UND);
+        if(pairing) {
+            advertising->setScanFilter(false,false);
+        }
         else {
-            const auto id=target(); const auto address=addressOf(id);
-            ble_addr_t allowed={}; allowed.type=address.getType(); memcpy(allowed.val,address.getNative(),6);
-            configured=id && NimBLEDevice::isBonded(address) && ble_gap_wl_set(&allowed,1)==0;
+            ble_addr_t allowed[maxLinks]={}; size_t count=0;
+            for(const auto &address:bondedPeers()) {
+                allowed[count].type=address.getType();
+                memcpy(allowed[count++].val,address.getNative(),6);
+            }
+            configured=count && ble_gap_wl_set(allowed,count)==0;
             advertising->setScanFilter(false,true);
         }
         // On failure keep the filter closed; never fall back to accepting any host.
-        switching=false;
-        if(!configured || !advertising->start()) {
-            switching=true; advertiseAgain=true; advertiseError="Falha Bluetooth; tentando novamente";
+        const bool started=configured && advertising->start();
+        trace(15,0xffff,int(started),target());
+        if(!started) {
+            advertiseAgain=true; advertiseError="Falha Bluetooth; tentando novamente";
         } else advertiseError.clear();
     }
 }
@@ -308,7 +410,11 @@ void bluetoothReport() {
     const uint32_t first=traceCount-count;
     for(uint32_t i=0;i<count;++i) copy[i]=traces[(first+i)%24];
     portEXIT_CRITICAL(&peerMux);
-    Serial.printf("BT POLICY ACTIVE=%d LINK=%d AUTH=%d SWITCH=%d PAIR=%d TARGET=%s\n",bool(active),bool(linked),bool(authenticated),bool(switching),bool(pairing),target()?peerKey(target()).c_str():"-");
+    const auto selected=linkFor(target());
+    int cccdCount=-1;
+    ble_store_util_count(BLE_STORE_OBJ_TYPE_CCCD,&cccdCount);
+    Serial.printf("BT POLICY ACTIVE=%d LINK=%d AUTH=%d SWITCH=0 PAIR=%d LINKS=%u TARGET=%s\n",bool(active),selected.handle!=0xffff,selected.authenticated,bool(pairing),unsigned(linkCount()),target()?peerKey(target()).c_str():"-");
+    Serial.printf("BT STORE CCCDS=%d FULL=%d\n",cccdCount,bool(storeFull));
     for(uint32_t i=0;i<count;++i) {
         const auto &event=copy[i];
         Serial.printf("BT EVENT MS=%lu KIND=%u HANDLE=%u VALUE=%d ID=%s\n",(unsigned long)event.at,unsigned(event.kind),unsigned(event.handle),event.value,event.id?peerKey(event.id).c_str():"-");

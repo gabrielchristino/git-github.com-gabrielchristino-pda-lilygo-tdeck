@@ -3,7 +3,13 @@
 Data: 19 de outubro de 2026. Alvo: T-Deck original. Instalação e testes no aparelho
 foram autorizados pelo usuário. Histórico: [base 0.1](docs/VALIDACAO-0.1.md).
 
-A revisão mais recente acrescenta quatro jogos persistentes e migração do schema
+A revisão de 05/11/2026 valida Bluetooth com PC, notebook e celular: até três
+conexões preservadas durante a alternância, envio HID somente ao destino
+selecionado e proteção dos vínculos quando o armazenamento de notificações
+fica cheio. A suíte completa passou após a limpeza do protótipo USB externo.
+Resultados, build e limites: [Validação Bluetooth](docs/VALIDACAO-BLUETOOTH.md).
+
+Uma revisão da versão 0.2 acrescenta quatro jogos persistentes e migração do schema
 1 para 2. Build, hash, testes de regras/interface e retomada após reinício físico:
 [Validação dos jogos](docs/VALIDACAO-JOGOS.md).
 

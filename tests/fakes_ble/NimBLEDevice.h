@@ -38,40 +38,56 @@ public:
     virtual ~NimBLEServerCallbacks() {}
     virtual void onConnect(NimBLEServer *,ble_gap_conn_desc *) {}
     virtual void onDisconnect(NimBLEServer *) {}
+    virtual void onDisconnect(NimBLEServer *,ble_gap_conn_desc *) {}
     virtual void onAuthenticationComplete(ble_gap_conn_desc *) {}
 };
 namespace bleTest {
 extern std::vector<ble_addr_t> bonds;
 extern std::vector<std::string> events;
 extern ble_addr_t allowed;
+extern std::vector<ble_addr_t> allowedPeers;
 extern bool whitelistFail;
 }
 inline bool sameAddress(const ble_addr_t &a,const ble_addr_t &b) { return a.type==b.type && !std::memcmp(a.val,b.val,6); }
 inline int ble_gap_wl_set(const ble_addr_t *addresses,int count) {
     bleTest::events.push_back("filter");
-    if(bleTest::whitelistFail || count!=1) return -1;
-    bleTest::allowed=*addresses; return 0;
+    if(bleTest::whitelistFail || count<1 || count>3) return -1;
+    bleTest::allowed=*addresses; bleTest::allowedPeers.assign(addresses,addresses+count); return 0;
 }
 class NimBLEAdvertising {
 public:
     bool filtered=false, advertising=false;
+    int mode=2;
+    bool directed=false;
+    ble_addr_t destination={};
     int starts=0;
     void addServiceUUID(int) {}
     void setAppearance(int) {}
     void setScanResponse(bool) {}
+    void setAdvertisementType(int value) { mode=value; }
     void setScanFilter(bool,bool filter) { filtered=filter; }
     void stop() { advertising=false; bleTest::events.push_back("stop"); }
-    bool start() { ++starts; advertising=true; bleTest::events.push_back(filtered?"start-filtered":"start-open"); return true; }
+    bool start(uint32_t=0,void (*)(NimBLEAdvertising *)=nullptr,NimBLEAddress *address=nullptr) {
+        ++starts; advertising=true; directed=address!=nullptr;
+        if(address) { destination.type=address->getType(); std::memcpy(destination.val,address->getNative(),6); }
+        bleTest::events.push_back(filtered?"start-filtered":"start-open"); return true;
+    }
 };
 class NimBLEServer {
     NimBLEAdvertising advertising_;
 public:
     NimBLEServerCallbacks *callbacks=nullptr;
     int disconnects=0;
+    uint8_t lastDisconnectReason=0;
+    uint16_t lastDisconnectHandle=0xffff;
     void setCallbacks(NimBLEServerCallbacks *value,bool) { callbacks=value; }
     void advertiseOnDisconnect(bool) {}
     NimBLEAdvertising *getAdvertising() { return &advertising_; }
-    void disconnect(uint16_t) { ++disconnects; bleTest::events.push_back("disconnect"); }
+    int disconnect(uint16_t handle,uint8_t reason=0x13) {
+        ++disconnects; lastDisconnectReason=reason;
+        lastDisconnectHandle=handle;
+        bleTest::events.push_back("disconnect"); return 0;
+    }
 };
 class NimBLEDevice {
 public:
@@ -95,3 +111,5 @@ public:
     }
 };
 constexpr int BLE_HS_IO_NO_INPUT_OUTPUT=0,HID_KEYBOARD=1;
+constexpr int BLE_GAP_CONN_MODE_DIR=1,BLE_GAP_CONN_MODE_UND=2;
+constexpr uint8_t BLE_ERR_RD_CONN_TERM_PWROFF=0x15;

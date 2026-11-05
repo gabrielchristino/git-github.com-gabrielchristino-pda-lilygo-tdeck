@@ -20,7 +20,7 @@ implementa os aplicativos pessoais e persistência na flash interna.
 | Diagnóstico | Abas de bateria (tensão, carga estimada, mínimo/máximo), GPS e entradas (bola, teclado e touch) |
 | Jogos | 10 jogos: 2048, Sokoban, Campo Minado, Sudoku, Forca, Batalha Naval, Cobrinha, Senha Secreta, Caça-palavras e Masmorra; tela cheia, partidas persistentes e 384 palavras em 24 temas |
 | Mapa | Marginal Pinheiros e entorno da Zona Sul; vetores offline, busca de rua e número aproximado, zoom, movimento, nomes e GPS quando válido |
-| Bluetooth | Teclado e mouse BLE para PC/celular; painel touch com modificadores, atalhos, setas, F1–F12 e símbolos ASCII; recepção básica validada no PC |
+| Bluetooth | Teclado e mouse BLE com até três aparelhos conectados; envio somente ao destino escolhido; painel touch com modificadores, atalhos, setas, F1–F12 e símbolos ASCII; alternância validada entre PC, notebook e celular |
 
 ![Launcher](docs/previews/home.png)
 
@@ -36,7 +36,7 @@ neutro, separadores finos e seleção verde preenchida, sem animação de foco.
 
 [Uso de memória](docs/MEMORIA.md) e [partições sem OTA](docs/PARTICOES.md):
 16 MB de flash, aproximadamente 8 MiB de PSRAM e 12,5 MiB reservados ao firmware.
-O aplicativo atual usa 5.448.133 bytes (41,6% dessa partição).
+O aplicativo atual usa 5.448.977 bytes (41,6% dessa partição).
 
 [Assistente offline](docs/CHAT.md): incluído no firmware padrão `tdeck`, com
 consultas, cadastros e alterações pelos serviços locais do PDA.
@@ -54,6 +54,8 @@ observados no aparelho. [Ferramentas](tools/README.md) reúne os comandos mantid
 [Como usar o mapa de outra região](docs/TROCAR-REGIAO-MAPA.md): escolher o recorte,
 gerar os dados e recompilar, com ou sem numeração aproximada de imóveis.
 [Teclado e mouse Bluetooth](docs/BLUETOOTH.md): pareamento, controles e limitações.
+[Validação Bluetooth com três aparelhos](docs/VALIDACAO-BLUETOOTH.md): correções,
+testes no hardware e encerramento do experimento com teclado USB externo.
 [Validação dos jogos](docs/VALIDACAO-JOGOS.md), incluindo migração dos dados e
 retomada das partidas após reiniciar o aparelho.
 

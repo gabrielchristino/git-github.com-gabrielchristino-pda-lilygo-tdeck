@@ -1,33 +1,11 @@
 #include "pda/shell.h"
 #include "pda/ui_style.h"
+#include "pda/ui_common.h"
 #include "pda/datetime.h"
 #include <algorithm>
-#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
-LV_FONT_DECLARE(pda_font);
 namespace pda {
-namespace {
-const char *appIcon(AppId id) {
-    switch (id) {
-    case AppId::Agenda: return LV_SYMBOL_LIST;
-    case AppId::Calendar: return "31";
-    case AppId::Notes: return LV_SYMBOL_EDIT;
-    case AppId::Draw: return LV_SYMBOL_IMAGE;
-    case AppId::Clock: return LV_SYMBOL_BELL;
-    case AppId::Contacts: return LV_SYMBOL_CALL;
-    case AppId::Calculator: return LV_SYMBOL_PLUS;
-    case AppId::Sheet: return LV_SYMBOL_LIST;
-    case AppId::InputTest: return LV_SYMBOL_KEYBOARD;
-    case AppId::Settings: return LV_SYMBOL_SETTINGS;
-    case AppId::Games: return LV_SYMBOL_PLAY;
-    case AppId::Map: return LV_SYMBOL_GPS;
-    case AppId::Bluetooth: return LV_SYMBOL_BLUETOOTH;
-    case AppId::Chat: return LV_SYMBOL_EDIT;
-    }
-    return LV_SYMBOL_FILE;
-}
-}
 void Shell::begin(bool touchReady, System &system) {
     system_ = &system; touchReady_ = touchReady;
     focus_ = lv_group_create(); lv_group_set_wrap(focus_, false);
@@ -36,111 +14,51 @@ void Shell::begin(bool touchReady, System &system) {
     lv_obj_set_style_text_color(screen, lv_color_hex(style::ink), 0);
     lv_obj_set_style_text_font(screen, &pda_font, 0);
     lv_obj_clear_flag(screen, LV_OBJ_FLAG_SCROLLABLE);
-    auto *bar = lv_obj_create(screen); lv_obj_set_pos(bar, 0, 0); lv_obj_set_size(bar, 320, style::headerHeight);
-    lv_obj_set_style_radius(bar, 0, 0); lv_obj_set_style_border_width(bar, 1, 0);
-    lv_obj_set_style_border_side(bar, LV_BORDER_SIDE_BOTTOM, 0);
-    lv_obj_set_style_border_color(bar, lv_color_hex(style::line), 0);
-    lv_obj_set_style_bg_color(bar, lv_color_hex(style::paper), 0); lv_obj_set_style_pad_all(bar, 0, 0);
+    auto *bar = lv_obj_create(screen); lv_obj_remove_style_all(bar);
+    lv_obj_set_pos(bar, 0, 0); lv_obj_set_size(bar, 320, style::headerHeight);
+    lv_obj_set_style_text_color(bar, lv_color_white(), 0);
     lv_obj_clear_flag(bar, LV_OBJ_FLAG_SCROLLABLE);
-    auto *home = lv_btn_create(bar); lv_obj_set_pos(home, 2, 2); lv_obj_set_size(home, 34, 24);
-    lv_obj_set_style_radius(home, 4, 0); lv_obj_set_style_shadow_width(home, 0, 0);
-    lv_obj_set_style_bg_color(home, lv_color_hex(style::paper), 0);
-    lv_obj_set_style_text_color(home, lv_color_hex(style::ink), 0);
-    lv_obj_add_event_cb(home, homeClicked, LV_EVENT_CLICKED, this);
-    auto *homeLabel = lv_label_create(home); lv_label_set_text(homeLabel, LV_SYMBOL_HOME); lv_obj_center(homeLabel);
-    title_ = lv_label_create(bar); lv_obj_set_pos(title_, 40, 5); lv_obj_set_width(title_, 166);
-    lv_label_set_long_mode(title_, LV_LABEL_LONG_DOT); lv_obj_set_style_text_color(title_, lv_color_hex(style::ink), 0);
-    lv_obj_set_style_text_font(title_, &pda_font, 0);
-    time_ = lv_label_create(bar); lv_obj_set_pos(time_, 260, 7); lv_obj_set_width(time_, 52);
+    back_ = lv_btn_create(bar); lv_obj_remove_style_all(back_);
+    lv_obj_set_pos(back_, 0, 0); lv_obj_set_size(back_, 36, style::headerHeight); lv_obj_set_ext_click_area(back_, 6);
+    lv_obj_set_style_bg_color(back_, lv_color_black(), LV_STATE_PRESSED); lv_obj_set_style_bg_opa(back_, 60, LV_STATE_PRESSED);
+    lv_obj_add_event_cb(back_, backClicked, LV_EVENT_CLICKED, this);
+    auto *arrow = lv_label_create(back_); lv_label_set_text(arrow, LV_SYMBOL_LEFT); lv_obj_center(arrow);
+    title_ = lv_label_create(bar); lv_label_set_long_mode(title_, LV_LABEL_LONG_DOT); lv_obj_set_height(title_, 18);
+    time_ = lv_label_create(bar); lv_obj_set_pos(time_, 268, 7); lv_obj_set_width(time_, 44);
     lv_obj_set_style_text_font(time_, &lv_font_montserrat_12, 0);
-    lv_obj_set_style_text_color(time_, lv_color_hex(style::muted), 0);
     lv_obj_set_style_text_align(time_, LV_TEXT_ALIGN_RIGHT, 0); lv_label_set_text(time_, "--:--");
-    battery_ = lv_label_create(bar); lv_obj_set_pos(battery_, 210, 7); lv_obj_set_width(battery_, 46);
+    battery_ = lv_label_create(bar); lv_obj_set_width(battery_, 72);
     lv_obj_set_style_text_font(battery_, &lv_font_montserrat_12, 0);
-    lv_obj_set_style_text_color(battery_, lv_color_hex(style::muted), 0);
     lv_obj_set_style_text_align(battery_, LV_TEXT_ALIGN_RIGHT, 0); lv_label_set_text(battery_, "--%");
-    body_ = lv_obj_create(screen); lv_obj_set_pos(body_, 0, style::bodyTop); lv_obj_set_size(body_, 320, style::bodyHeight);
+    homePhone_ = lv_label_create(bar); lv_obj_set_pos(homePhone_, 226, 6); lv_obj_set_style_text_font(homePhone_, &lv_font_montserrat_12, 0);
+    lv_label_set_text(homePhone_, LV_SYMBOL_BLUETOOTH); lv_obj_add_flag(homePhone_, LV_OBJ_FLAG_HIDDEN);
+    body_ = lv_obj_create(screen); lv_obj_set_style_radius(body_, 0, 0);
     lv_obj_set_style_bg_opa(body_, LV_OPA_TRANSP, 0); lv_obj_set_style_text_color(body_, lv_color_hex(style::ink), 0);
     lv_obj_set_style_text_font(body_, &pda_font, 0); lv_obj_set_style_border_width(body_, 0, 0);
-    lv_obj_set_style_pad_all(body_, 6, 0); lv_obj_set_scroll_dir(body_, LV_DIR_VER);
-    footer_ = lv_label_create(screen); lv_obj_set_pos(footer_, 7, 219); lv_obj_set_width(footer_, 306);
-    lv_label_set_long_mode(footer_, LV_LABEL_LONG_CLIP); lv_obj_set_style_text_font(footer_, &pda_font, 0);
+    lv_obj_set_scroll_dir(body_, LV_DIR_VER);
+    footer_ = lv_label_create(screen); lv_obj_set_pos(footer_, 0, style::footerTop); lv_obj_set_size(footer_, 320, 240 - style::footerTop);
+    lv_label_set_long_mode(footer_, LV_LABEL_LONG_CLIP); lv_obj_set_style_text_font(footer_, &pda_font_small, 0);
+    lv_obj_set_style_pad_hor(footer_, 8, 0); lv_obj_set_style_pad_top(footer_, 1, 0);
     lv_obj_set_style_text_color(footer_, lv_color_hex(style::muted), 0);
-    lv_obj_set_style_border_side(footer_, LV_BORDER_SIDE_TOP, 0);
-    lv_obj_set_style_border_width(footer_, 1, 0);
-    lv_obj_set_style_border_color(footer_, lv_color_hex(style::line), 0);
+    lv_obj_set_style_bg_color(footer_, lv_color_hex(style::card), 0); lv_obj_set_style_bg_opa(footer_, LV_OPA_COVER, 0);
+    lv_label_set_text(footer_, "");
     workspace_.reset(new Workspace(system, body_, footer_, focus_));
     const auto saved = system.state.session;
     if (!saved.home && saved.app >= 0 && size_t(saved.app) < appCount) showApp(apps[saved.app]);
     else showHome();
 }
-bool Shell::matches(const char *name) const { return lowerAscii(name).find(lowerAscii(search_)) != std::string::npos; }
-void Shell::select(int index) {
-    if (!visibleCount_) return;
-    selected_ = std::max(0, std::min(int(visibleCount_) - 1, index));
-    lv_group_focus_obj(buttons_[selected_]); lv_obj_scroll_to_view(buttons_[selected_], LV_ANIM_OFF);
-    if (listCount_) {
-        const int first = std::min(std::max(0, selected_ - 4), std::max(0, int(visibleCount_) - 5));
-        lv_label_set_text_fmt(listCount_, "%d-%d / %u", first + 1, std::min(first + 5, int(visibleCount_)), unsigned(visibleCount_));
-    }
-}
-void Shell::rebuildList() {
-    lv_obj_add_flag(body_,LV_OBJ_FLAG_SCROLLABLE);
-    listCount_ = nullptr;
-    lv_group_remove_all_objs(focus_); lv_obj_clean(body_); lv_obj_scroll_to_y(body_, 0, LV_ANIM_OFF);
-    lv_obj_set_scrollbar_mode(body_, LV_SCROLLBAR_MODE_AUTO); visibleCount_ = 0;
-    auto *heading = lv_label_create(body_); lv_label_set_text(heading, "Pessoal");
-    lv_obj_set_pos(heading, 4, 0); lv_obj_set_style_text_font(heading, &lv_font_montserrat_12, 0);
-    lv_obj_set_style_text_color(heading, lv_color_hex(style::muted), 0);
-    listCount_ = lv_label_create(body_); lv_obj_set_pos(listCount_, 196, 0); lv_obj_set_width(listCount_, 98);
-    lv_obj_set_style_text_font(listCount_, &lv_font_montserrat_12, 0);
-    lv_obj_set_style_text_color(listCount_, lv_color_hex(style::muted), 0);
-    lv_obj_set_style_text_align(listCount_, LV_TEXT_ALIGN_RIGHT, 0);
-    lv_label_set_text(listCount_, "0 / 0");
-    for (size_t i = 0; i < appCount && visibleCount_ < maxApps; ++i) {
-        if (!matches(apps[i].name)) continue;
-        auto *button = lv_btn_create(body_); style::button(button);
-        lv_obj_set_pos(button, 0, 18 + visibleCount_ * 31); lv_obj_set_size(button, 296, 28);
-        lv_obj_set_style_pad_hor(button, 10, 0);
-        lv_obj_set_user_data(button, const_cast<AppInfo *>(&apps[i])); lv_obj_add_event_cb(button, appClicked, LV_EVENT_CLICKED, this);
-        auto *label = lv_label_create(button); lv_label_set_text(label, apps[i].name); lv_obj_align(label, LV_ALIGN_LEFT_MID, 30, 0);
-        auto *icon = lv_label_create(button); lv_label_set_text(icon, appIcon(apps[i].id));
-        lv_obj_set_width(icon, 22); lv_obj_set_style_text_align(icon, LV_TEXT_ALIGN_CENTER, 0);
-        if (apps[i].id == AppId::Calendar) {
-            lv_obj_set_style_border_width(icon, 1, 0);
-            lv_obj_set_style_border_color(icon, lv_color_hex(style::line), 0);
-            lv_obj_set_style_radius(icon, 2, 0);
-        }
-        lv_obj_align(icon, LV_ALIGN_LEFT_MID, 0, 0);
-        lv_group_add_obj(focus_, button); buttons_[visibleCount_] = button; visible_[visibleCount_++] = &apps[i];
-    }
-    if (!visibleCount_) { auto *empty = lv_label_create(body_); lv_obj_set_pos(empty, 4, 24); lv_label_set_text(empty, "Nenhum app encontrado.\nBackspace apaga a busca."); }
-    lv_obj_update_layout(body_); select(selected_); updateFooter();
-}
-void Shell::showHome() {
-#ifdef PDA_CHAT
-    leaveChat();
-#endif
-    if (remote_.enable) remote_.enable(false);
-    remoteStatus_ = nullptr;
-    remotePanel_ = nullptr; remoteMask_ = 0; remoteRebuild_ = false;
-    if (workspace_) workspace_->leave();
-    mapLayout(false);
-    current_ = nullptr; diagnostic_ = nullptr; searchEditing_ = false;
-    lv_label_set_text(title_, "Aplicativos");
-    if (!system_->state.session.home) { system_->state.session.home = true; system_->changed(true); }
-    rebuildList();
-}
 void Shell::showApp(const AppInfo &app) {
 #ifdef PDA_CHAT
     leaveChat();
 #endif
+    leavePhone();
     if (remote_.enable && current_ && current_->id == AppId::Bluetooth) remote_.enable(false);
     remoteStatus_ = nullptr;
-    listCount_ = nullptr;
     current_ = &app; diagnostic_ = nullptr; lv_label_set_text(title_, app.name);
+    homeItems_.clear(); homeClock_ = homeTitle_ = homeWhen_ = homeBadge_ = homeNotices_ = nullptr;
+    style::accent() = style::appColor(app.id);
     lv_obj_add_flag(body_,LV_OBJ_FLAG_SCROLLABLE);
-    mapLayout(app.id==AppId::Map || (app.id==AppId::Games && system_->state.session.app==int8_t(app.id) && system_->state.session.document>=1 && system_->state.session.document<=games::count));
+    layout(app.id==AppId::Map || (app.id==AppId::Games && system_->state.session.app==int8_t(app.id) && system_->state.session.document>=1 && system_->state.session.document<=games::count));
     auto &session = system_->state.session;
 #ifdef PDA_CHAT
     if (app.id == AppId::Chat) {
@@ -151,7 +69,13 @@ void Shell::showApp(const AppInfo &app) {
     }
     else
 #endif
-    if (app.id == AppId::Bluetooth) {
+    if (app.id == AppId::Phone) {
+        workspace_->leave(); lv_group_remove_all_objs(focus_); lv_obj_clean(body_);
+        // Like the chat, never the app of a saved session.
+        if (!session.home) { session.home = true; system_->changed(true); }
+        enterPhone();
+    }
+    else if (app.id == AppId::Bluetooth) {
         workspace_->leave(); lv_group_remove_all_objs(focus_); lv_obj_clean(body_);
         lv_obj_scroll_to_y(body_, 0, LV_ANIM_OFF);
         session.app = int8_t(app.id); session.home = false; session.view = 0; system_->changed(true);
@@ -179,39 +103,25 @@ void Shell::showApp(const AppInfo &app) {
         }
         batteryBar_ = lv_bar_create(body_); lv_obj_set_pos(batteryBar_, 0, 34); lv_obj_set_size(batteryBar_, 296, 8);
         lv_obj_set_style_bg_color(batteryBar_, lv_color_hex(style::line), LV_PART_MAIN);
-        lv_obj_set_style_bg_color(batteryBar_, lv_color_hex(style::selected), LV_PART_INDICATOR);
+        lv_obj_set_style_bg_color(batteryBar_, lv_color_hex(style::accent()), LV_PART_INDICATOR);
         selectDiagnostic(diagnosticTab_);
-        lv_label_set_text(footer_, "1-3/Tab: abas | segure: início");
+        lv_label_set_text(footer_, "1-3: abas  •  Segure a bola: voltar");
     }
-    updateFooter();
 }
-void Shell::mapLayout(bool enabled) {
-    immersive_=enabled;
-    auto *bar=lv_obj_get_parent(title_);
-    if(enabled) { lv_obj_add_flag(bar,LV_OBJ_FLAG_HIDDEN); lv_obj_add_flag(footer_,LV_OBJ_FLAG_HIDDEN); }
-    else { lv_obj_clear_flag(bar,LV_OBJ_FLAG_HIDDEN); lv_obj_clear_flag(footer_,LV_OBJ_FLAG_HIDDEN); }
-    if(enabled && current_ && current_->id==AppId::Games && system_->state.session.document!=1 && system_->state.session.document!=2 && system_->state.session.document!=3 && system_->state.session.document!=9 && system_->state.session.document!=10) lv_obj_clear_flag(footer_,LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_pos(body_,0,enabled?0:style::bodyTop);
-    lv_obj_set_size(body_,320,enabled?240:style::bodyHeight);
-    lv_obj_set_style_pad_all(body_,enabled?0:6,0);
-    lv_obj_update_layout(body_);
+void Shell::backClicked(lv_event_t *event) { static_cast<Shell *>(lv_event_get_user_data(event))->pendingBack_ = true; }
+// One consistent gesture: close a dialog, leave a document, then reach the home.
+void Shell::goBack() {
+    if (!current_) { handleHome({Action::Home, 0, 0, 0}); return; }
+#ifdef PDA_CHAT
+    if (current_->id == AppId::Chat) { pendingHome_ = true; return; }
+#endif
+    if (phoneOpen()) { if (!phoneBack()) pendingHome_ = true; return; }
+    if (current_->id == AppId::Bluetooth) {
+        if (remoteManaging_) handleRemotePeers({Action::Home, 0, 0, 0}); else pendingHome_ = true;
+        return;
+    }
+    if (diagnostic_ || !workspace_->back()) pendingHome_ = true;
 }
-void Shell::updateFooter() {
-    if (current_) return;
-    std::string text;
-    if (!system_->store.ready()) text = "Sem salvar: abra Ajustes";
-    else if (!system_->store.error().empty()) text = "Erro ao salvar: abra Ajustes";
-    else if (searchEditing_) text = std::string("Busca: ") + search_ + " | Shift+$: sair";
-    else text = "WASD: mover | Shift+$: buscar";
-    if (strcmp(lv_label_get_text(footer_), text.c_str())) lv_label_set_text(footer_, text.c_str());
-}
-void Shell::appClicked(lv_event_t *event) {
-    auto *self = static_cast<Shell *>(lv_event_get_user_data(event));
-    auto *app = static_cast<AppInfo *>(lv_obj_get_user_data(lv_event_get_target(event)));
-    for (size_t i = 0; i < self->visibleCount_; ++i) if (self->visible_[i] == app) self->selected_ = int(i);
-    self->pendingApp_ = app;
-}
-void Shell::homeClicked(lv_event_t *event) { static_cast<Shell *>(lv_event_get_user_data(event))->pendingHome_ = true; }
 void Shell::alertClicked(lv_event_t *event) {
     auto *self = static_cast<Shell *>(lv_event_get_user_data(event)); self->system_->dismissNotification();
 }
@@ -220,6 +130,7 @@ void Shell::handle(const InputEvent &input) {
     ++events_;
     // Notifications consume input before an app can forward it to a remote host.
     if (alert_) { if (event.action == Action::Activate || event.action == Action::Home || event.action == Action::Backspace) system_->dismissNotification(); return; }
+    if (call_) { handleCall(event); return; }
 #ifdef PDA_CHAT
     if (current_ && current_->id == AppId::Chat) {
         if (event.action == Action::Home) pendingHome_ = true;
@@ -238,15 +149,14 @@ void Shell::handle(const InputEvent &input) {
         }
         return;
     }
-    if (event.action == Action::Home) {
-        if (current_ && current_->id != AppId::InputTest && workspace_->consumesHome()) return;
-        pendingHome_ = true; return;
-    }
+    if (event.action == Action::Home) { goBack(); return; }
+    if (phoneOpen()) { handlePhone(event); return; }
     if (current_) {
         if (diagnostic_) {
             if (event.character >= '1' && event.character <= '3') selectDiagnostic(event.character - '1');
             else if (event.character == 'g' || event.character == 'G') selectDiagnostic(diagnosticTab_ == 1 ? 2 : 1);
             else if (event.character == 'b' || event.character == 'B') selectDiagnostic(0);
+            else if (event.action == Action::Backspace) pendingHome_ = true;
             else if (event.action == Action::Next || event.action == Action::Activate) selectDiagnostic((diagnosticTab_ + 1) % 3);
             if (event.action == Action::Move) { lastX_ = event.x; lastY_ = event.y; }
             else if (event.character) lastKey_ = event.character;
@@ -255,16 +165,7 @@ void Shell::handle(const InputEvent &input) {
         else workspace_->handle(event);
         return;
     }
-    if (event.action == Action::ToggleNavigation) { searchEditing_ = !searchEditing_; updateFooter(); return; }
-    if (!searchEditing_) wasdMovement(event);
-    switch (event.action) {
-    case Action::Move: if (event.y || event.x) select(selected_ + ((event.y ? event.y : event.x) > 0 ? 1 : -1)); break;
-    case Action::Next: select(selected_ + 1); break;
-    case Action::Activate: if (visibleCount_) pendingApp_ = visible_[selected_]; break;
-    case Action::Backspace: { const size_t n = strlen(search_); if (n) { search_[n - 1] = 0; selected_ = 0; rebuildList(); } break; }
-    case Action::Text: { const size_t n = strlen(search_); if (event.character >= 32 && event.character < 127 && n < sizeof(search_) - 1) { searchEditing_ = true; search_[n] = char(tolower(event.character)); search_[n + 1] = 0; selected_ = 0; rebuildList(); } break; }
-    default: break;
-    }
+    handleHome(event);
 }
 void Shell::setTrackballStats(const TrackballStats &stats) { ball_ = stats; refreshDiagnostic(); }
 void Shell::setGpsDiagnostic(const char *text) {
@@ -278,8 +179,7 @@ void Shell::diagnosticClicked(lv_event_t *event) {
 void Shell::selectDiagnostic(unsigned tab) {
     diagnosticTab_ = tab % 3;
     for (unsigned i = 0; i < 3; ++i) {
-        lv_obj_set_style_bg_color(diagnosticTabs_[i], lv_color_hex(i == diagnosticTab_ ? style::selected : style::paper), 0);
-        lv_obj_set_style_text_color(diagnosticTabs_[i], lv_color_hex(i == diagnosticTab_ ? style::onSelected : style::ink), 0);
+        style::chosen(diagnosticTabs_[i], i == diagnosticTab_);
     }
     lv_obj_set_pos(diagnostic_, 0, diagnosticTab_ == 0 ? 49 : 34);
     lv_obj_set_style_text_font(diagnostic_, diagnosticTab_ == 1 ? &lv_font_montserrat_12 : &pda_font, 0);
@@ -321,8 +221,9 @@ void Shell::refreshDiagnostic() {
     if (strcmp(lv_label_get_text(diagnostic_), text)) lv_label_set_text(diagnostic_, text);
 }
 void Shell::setBatteryPercent(int percent) {
-    char text[8] = "--%";
-    if (percent >= 0) snprintf(text, sizeof(text), "%d%%", std::min(percent, 100));
+    char text[16] = "--%";
+    if (percent >= 0) snprintf(text, sizeof(text), "%d%% %s", std::min(percent, 100),
+        percent > 85 ? LV_SYMBOL_BATTERY_FULL : percent > 60 ? LV_SYMBOL_BATTERY_3 : percent > 35 ? LV_SYMBOL_BATTERY_2 : percent > 12 ? LV_SYMBOL_BATTERY_1 : LV_SYMBOL_BATTERY_EMPTY);
     if (battery_ && strcmp(lv_label_get_text(battery_), text)) lv_label_set_text(battery_, text);
 }
 void Shell::tick() {
@@ -332,12 +233,16 @@ void Shell::tick() {
         snprintf(clock, sizeof(clock), "%02d:%02d", local.hour, local.minute);
     }
     if (strcmp(lv_label_get_text(time_), clock)) lv_label_set_text(time_, clock);
-    if (pendingHome_) { pendingHome_ = false; pendingApp_ = nullptr; search_[0] = 0; showHome(); system_->save(); }
-    else if (pendingApp_) { const AppInfo *app = pendingApp_; pendingApp_ = nullptr; showApp(*app); }
+    if (pendingBack_) { pendingBack_ = false; if (!alert_ && !call_) goBack(); }
+    if (pendingHome_) { pendingHome_ = false; pendingItem_ = -1; if (current_) { showHome(); system_->save(); } }
+    else if (pendingItem_ >= 0) { const int item = pendingItem_; pendingItem_ = -1; if (!current_) openHomeItem(size_t(item)); }
+    tickOverlays();
 #ifdef PDA_CHAT
     if (current_ && current_->id == AppId::Chat) tickChat();
     else
 #endif
+    if (phoneOpen()) tickPhone();
+    else
     if (current_ && current_->id == AppId::Bluetooth) {
         tickRemotePeers();
         if (remoteRebuild_) { if (remoteManaging_) buildRemotePeers(); else buildRemotePanel(); }
@@ -346,20 +251,25 @@ void Shell::tick() {
     else if (current_ && !diagnostic_) {
         workspace_->tick();
         const bool full=current_ && (current_->id==AppId::Map || (current_->id==AppId::Games && system_->state.session.document>=1 && system_->state.session.document<=games::count));
-        if(full!=immersive_) mapLayout(full);
-        if(workspace_->takeHomeRequest()) { search_[0]=0; showHome(); system_->save(); }
-    } else updateFooter();
+        if(full!=immersive_) layout(full);
+        if(workspace_->takeHomeRequest()) { showHome(); system_->save(); }
+    } else if (!current_) refreshHome();
     if (system_->notification().empty() && alert_) { lv_obj_del(alert_); alert_ = nullptr; }
     else if (alert_) {
         auto *text = lv_obj_get_child(alert_, 0);
         if (strcmp(lv_label_get_text(text), system_->notification().c_str())) lv_label_set_text(text, system_->notification().c_str());
     }
     else if (!system_->notification().empty() && !alert_) {
-        alert_ = lv_obj_create(lv_layer_top()); lv_obj_set_size(alert_, 300, 175); lv_obj_center(alert_);
-        lv_obj_set_style_bg_color(alert_, lv_color_hex(style::paper), 0); lv_obj_set_style_text_font(alert_, &pda_font, 0);
-        lv_obj_set_style_text_color(alert_, lv_color_hex(style::ink), 0);
-        auto *text = lv_label_create(alert_); lv_obj_set_width(text, 260); lv_label_set_text(text, system_->notification().c_str());
-        auto *ok = lv_btn_create(alert_); lv_obj_set_size(ok, 100, 30); lv_obj_align(ok, LV_ALIGN_BOTTOM_MID, 0, 0);
+        alert_ = lv_obj_create(lv_layer_top()); lv_obj_remove_style_all(alert_); lv_obj_set_size(alert_, 284, 160); lv_obj_center(alert_);
+        lv_obj_set_style_bg_color(alert_, lv_color_hex(style::surface), 0); lv_obj_set_style_bg_opa(alert_, LV_OPA_COVER, 0);
+        lv_obj_set_style_radius(alert_, 14, 0); lv_obj_set_style_pad_all(alert_, 14, 0);
+        lv_obj_set_style_border_width(alert_, 3, 0); lv_obj_set_style_border_color(alert_, lv_color_hex(style::accent()), 0);
+        lv_obj_set_style_text_font(alert_, &pda_font, 0); lv_obj_set_style_text_color(alert_, lv_color_hex(style::ink), 0);
+        lv_obj_clear_flag(alert_, LV_OBJ_FLAG_SCROLLABLE);
+        auto *text = lv_label_create(alert_); lv_obj_set_pos(text, 0, 28); lv_obj_set_width(text, 250); lv_label_set_text(text, system_->notification().c_str());
+        auto *bell = lv_label_create(alert_); lv_label_set_text(bell, LV_SYMBOL_BELL "  Aviso"); lv_obj_set_style_text_font(bell, &pda_font_title, 0);
+        lv_obj_set_style_text_color(bell, lv_color_hex(style::accent()), 0);
+        auto *ok = lv_btn_create(alert_); style::button(ok); style::primary(ok); lv_obj_set_size(ok, 120, 32); lv_obj_align(ok, LV_ALIGN_BOTTOM_MID, 0, 0);
         auto *textOk = lv_label_create(ok); lv_label_set_text(textOk, "OK"); lv_obj_center(textOk);
         lv_obj_add_event_cb(ok, alertClicked, LV_EVENT_CLICKED, this);
     }

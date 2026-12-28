@@ -5,11 +5,15 @@
 #include "pda/workspace.h"
 #include "pda/battery.h"
 #include "pda/bluetooth.h"
+#include "pda/companion.h"
+#include "pda/phone_control.h"
 #ifdef PDA_CHAT
 #include "pda/assistant.h"
 #endif
 #include <memory>
 #include <cstring>
+#include <string>
+#include <vector>
 
 namespace pda {
 class Shell {
@@ -22,7 +26,10 @@ public:
     void setBatteryPercent(int percent);
     void setBatteryStats(const BatteryStats &stats);
     void setBluetoothRemote(const BluetoothRemote &remote) { remote_ = remote; }
+    void setPhone(Companion &companion, const PhoneControl &control) { companion_ = &companion; phone_ = control; }
     bool openBluetoothPeers();
+    bool atHome() const { return !current_; }
+    void home() { pendingHome_ = true; }
 #ifdef PDA_CHAT
     using ChatClassifier = bool (*)(const char *, int &);
     void setChatClassifier(ChatClassifier classify) { chatClassifier_ = classify; }
@@ -32,7 +39,10 @@ public:
     int chatLastLabel() const { return chatLastLabel_; }
 #endif
 private:
-    static constexpr size_t maxApps = 14;
+    struct HomeItem {
+        enum Kind { App, Info, Note, Contact, Event, Calculate, NewNote, Ask };
+        Kind kind; const AppInfo *app; uint32_t id; lv_obj_t *object;
+    };
 #ifdef PDA_CHAT
     struct ChatMessage { bool user; std::string text; };
     ChatClassifier chatClassifier_ = nullptr;
@@ -50,6 +60,29 @@ private:
     std::string chatResponse(const char *text);
     static void chatClicked(lv_event_t *event);
 #endif
+    // Phone app, notification banner and incoming call: ui/phone.cpp.
+    enum class PhoneAct { None, Tab, Open, Back, Dismiss, DismissAll, Reply, Send, Enable, Disable, NewCode, Music, Find, Sync, Sound, HangUp, Banner, Call };
+    Companion *companion_ = nullptr;
+    PhoneControl phone_;
+    PhoneAct phoneAct_ = PhoneAct::None;
+    int phoneArgument_ = 0, phoneTab_ = 0, phoneShown_ = -1, callChoice_ = 1;
+    int64_t phoneNotice_ = 0, bannerNotice_ = 0;
+    bool phoneConfirm_ = false, callSilenced_ = false;
+    std::string phoneReply_, phoneMessage_;
+    uint32_t phoneRevision_ = 0, phoneBuilt_ = 0, bannerSince_ = 0, callSound_ = 0;
+    std::vector<lv_obj_t *> phoneItems_;
+    lv_obj_t *phoneInput_ = nullptr, *banner_ = nullptr, *call_ = nullptr, *callButtons_[3] = {}, *homePhone_ = nullptr, *homeNotices_ = nullptr;
+    PhoneState phoneState() const { return phone_.state ? phone_.state() : PhoneState::Off; }
+    bool phoneOpen() const { return current_ && current_->id == AppId::Phone; }
+    lv_obj_t *phoneButton(const std::string &text, int x, int y, int width, PhoneAct act, int argument = 0, int height = 30);
+    lv_obj_t *phoneRow(const std::string &title, const std::string &detail, int y, PhoneAct act, int argument, const std::string &side = "");
+    lv_obj_t *phoneText(const std::string &text, const lv_font_t *font, int x, int y, int width, uint32_t color);
+    void enterPhone(); void leavePhone(); void buildPhone(); void buildPhoneNotice(const PhoneNotice &notice);
+    void handlePhone(const InputEvent &event); void tickPhone(); void phoneExecute(PhoneAct act, int argument);
+    bool phoneBack();
+    void tickOverlays(); void showBanner(const PhoneNotice &notice); void hideBanner();
+    void tickCall(); void selectCall(int choice); void handleCall(const InputEvent &event);
+    static void phoneClicked(lv_event_t *event);
     static void remoteClicked(lv_event_t *event);
     void buildRemotePanel();
     void sendRemoteKey(uint8_t usage, uint8_t modifiers = 0);
@@ -71,39 +104,45 @@ private:
     lv_obj_t *remoteModifiers_[4] = {};
     uint8_t remoteTab_ = 0, remoteMask_ = 0, remoteSymbols_ = 0;
     bool remoteRebuild_ = false;
-    static void appClicked(lv_event_t *event);
-    static void homeClicked(lv_event_t *event);
+    static void homeItemClicked(lv_event_t *event);
+    static void backClicked(lv_event_t *event);
     static void alertClicked(lv_event_t *event);
     static void diagnosticClicked(lv_event_t *event);
     void selectDiagnostic(unsigned tab);
     void showHome();
     void showApp(const AppInfo &app);
-    void rebuildList();
-    void select(int index);
-    void updateFooter();
+    void buildHome();
+    void buildResults();
+    void refreshHome();
+    void addHomeItem(HomeItem::Kind kind, lv_obj_t *object, const AppInfo *app, uint32_t id);
+    void selectHome(size_t index);
+    void openHomeItem(size_t index);
+    void handleHome(const InputEvent &event);
+    void goBack();
     void refreshDiagnostic();
-    void mapLayout(bool enabled);
-    bool matches(const char *name) const;
+    void layout(bool full);
 
+    lv_obj_t *back_ = nullptr;
     lv_obj_t *title_ = nullptr;
     lv_obj_t *time_ = nullptr;
     lv_obj_t *battery_ = nullptr;
-    lv_obj_t *listCount_ = nullptr;
     lv_obj_t *body_ = nullptr;
     lv_obj_t *footer_ = nullptr;
     lv_obj_t *diagnostic_ = nullptr;
     lv_group_t *focus_ = nullptr;
-    lv_obj_t *buttons_[maxApps] = {};
-    const AppInfo *visible_[maxApps] = {};
-    size_t visibleCount_ = 0;
-    int selected_ = 0;
-    char search_[25] = {};
+    std::vector<HomeItem> homeItems_;
+    size_t homeSelected_ = 0;
+    int pendingItem_ = -1;
+    std::string search_;
+    lv_obj_t *homeClock_ = nullptr, *homeTitle_ = nullptr, *homeWhen_ = nullptr, *homeBadge_ = nullptr;
+    AppId homeTarget_ = AppId::Agenda;
+    uint32_t homeTargetId_ = 0;
     const AppInfo *current_ = nullptr;
-    const AppInfo *pendingApp_ = nullptr;
+    bool pendingBack_ = false;
     bool pendingHome_ = false;
     bool immersive_ = false;
     bool touchReady_ = false;
-    bool searchEditing_ = false;
+    bool keyNavigation_ = false;
     uint32_t events_ = 0;
     System *system_ = nullptr;
     std::unique_ptr<Workspace> workspace_;

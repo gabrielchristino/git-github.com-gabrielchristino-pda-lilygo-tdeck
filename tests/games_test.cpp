@@ -169,11 +169,14 @@ static void hangmanTests() {
 static void put32(std::vector<uint8_t> &bytes, size_t at, uint32_t value) {
     for (unsigned i = 0; i < 4; ++i) bytes[at + i] = uint8_t(value >> (i * 8));
 }
+// Schema 5 added alarms, library, sound and links after the games: 13 bytes when empty.
+static std::vector<uint8_t> beforeSchema5(std::vector<uint8_t> data) { data.erase(data.end() - 4 - 13, data.end() - 4); return data; }
 static void persistenceTests() {
     State state; Note note; note.id = state.allocateId(); note.text = "Nota antiga com ç"; state.notes.push_back(note);
     std::vector<uint8_t> legacy; assert(encodeSnapshot(state, 35, legacy));
     // Empty games extension occupies 511 bytes in schema 4; remove it to make
     // an actual schema-1 fixture with the old payload, header length and CRC.
+    legacy = beforeSchema5(legacy);
     legacy.erase(legacy.end() - 4 - 511, legacy.end() - 4);
     put32(legacy, 8, 1); put32(legacy, 20, uint32_t(legacy.size() - 28));
     put32(legacy, legacy.size() - 4, crc32(legacy.data(), legacy.size() - 4));
@@ -192,6 +195,7 @@ static void persistenceTests() {
     fourGames.games.slots[2].board.assign(81,'0'); fourGames.games.slots[2].marks.assign(81,'h');
     for(unsigned i=4;i<count;++i) fourGames.games.slots[i]=Save();
     std::vector<uint8_t> schema2; assert(encodeSnapshot(fourGames, 35, schema2));
+    schema2 = beforeSchema5(schema2);
     schema2.erase(schema2.end() - 4 - 306, schema2.end() - 4);
     put32(schema2, 8, 2); put32(schema2, 20, uint32_t(schema2.size() - 28));
     put32(schema2, schema2.size() - 4, crc32(schema2.data(), schema2.size() - 4));
@@ -204,9 +208,14 @@ static void persistenceTests() {
     State fiveGames=migrated; fiveGames.games.slots[1]=fourGames.games.slots[1]; fiveGames.games.slots[2]=fourGames.games.slots[2];
     for(unsigned i=5;i<count;++i) fiveGames.games.slots[i]=Save();
     std::vector<uint8_t> schema3; assert(encodeSnapshot(fiveGames,35,schema3));
+    schema3 = beforeSchema5(schema3);
     schema3.erase(schema3.end()-4-255,schema3.end()-4);
     put32(schema3,8,3); put32(schema3,20,uint32_t(schema3.size()-28));
     put32(schema3,schema3.size()-4,crc32(schema3.data(),schema3.size()-4));
+    std::vector<uint8_t> schema4; assert(encodeSnapshot(fiveGames,35,schema4)); schema4 = beforeSchema5(schema4);
+    put32(schema4,8,4); put32(schema4,20,uint32_t(schema4.size()-28));
+    put32(schema4,schema4.size()-4,crc32(schema4.data(),schema4.size()-4));
+    State from4; assert(decodeSnapshot(schema4,from4,generation) && from4.games.slots[0].board==fiveGames.games.slots[0].board && from4.alarms.empty());
     State from3; assert(decodeSnapshot(schema3,from3,generation));
     for(unsigned i=0;i<5;++i) assert(from3.games.slots[i].board==fiveGames.games.slots[i].board&&from3.games.slots[i].marks==fiveGames.games.slots[i].marks);
     assert(!from3.games.slots[5].started);
@@ -221,11 +230,11 @@ static void persistenceTests() {
         assert(restored.games.slots[i].undoBoard == migrated.games.slots[i].undoBoard);
     }
     auto bad = migrated; bad.games.slots[2].cursor = 255; assert(!encodeSnapshot(bad, 37, bytes));
-    put32(bytes, 8, 5); put32(bytes, bytes.size() - 4, crc32(bytes.data(), bytes.size() - 4));
+    put32(bytes, 8, 6); put32(bytes, bytes.size() - 4, crc32(bytes.data(), bytes.size() - 4));
     assert(!decodeSnapshot(bytes, restored, generation));
 }
 int main() {
     extern void moreGameTests(); moreGameTests();
     mergeTests(); warehouseTests(); mineTests(); sudokuTests(); hangmanTests(); persistenceTests();
-    puts("games: 2048, 24 Sokobans, mines, 16 unique Sudokus, 384 Portuguese hangman words/accents/win/loss, schema-1/2 migration and game saves OK");
+    puts("games: 2048, 24 Sokobans, mines, 16 unique Sudokus, 384 Portuguese hangman words/accents/win/loss, schema-1/2/3/4 migration and game saves OK");
 }

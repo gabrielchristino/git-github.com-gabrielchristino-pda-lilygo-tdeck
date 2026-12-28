@@ -1,5 +1,6 @@
 #include "pda/workspace.h"
 #include "pda/ui_style.h"
+#include "pda/ui_common.h"
 #include "pda/more_games.h"
 #include <algorithm>
 #include <stdio.h>
@@ -82,12 +83,21 @@ void Workspace::gameScreen() {
     auto &v = sys_.state.session; v.view = 8; v.editing = false; v.form = 0;
     if (v.document > games::count) v.document = 0;
     if (!v.document) {
+        // Ten games on one screen; a filled dot marks a match in progress.
         for (unsigned i = 0; i < games::count; ++i) {
-            const auto &game = sys_.state.games.slots[i];
-            const std::string title = std::to_string((i+1)%10) + "  " + games::name(games::Kind(i)) + (game.started ? " / continuar" : "");
-            button(body_, title, 0, int(i) * 29, 292, Command::GameSelect, int(i), 26);
+            auto *tile = button(body_, games::name(games::Kind(i)), int(i % 2) * 156, int(i / 2) * 37, 152, Command::GameSelect, int(i), 34);
+            auto *name = lv_obj_get_child(tile, 0); lv_obj_set_width(name, 106); lv_obj_align(name, LV_ALIGN_LEFT_MID, 32, 0);
+            lv_obj_set_style_text_align(name, LV_TEXT_ALIGN_LEFT, 0);
+            auto *key = lv_label_create(tile); lv_label_set_text(key, std::to_string((i + 1) % 10).c_str());
+            lv_obj_set_size(key, 24, 24); lv_obj_align(key, LV_ALIGN_LEFT_MID, 2, 0); lv_obj_set_style_pad_top(key, 3, 0);
+            lv_obj_set_style_radius(key, 7, 0); lv_obj_set_style_bg_opa(key, LV_OPA_COVER, 0); lv_obj_set_style_bg_color(key, lv_color_hex(ui::avatarColor(i)), 0);
+            lv_obj_set_style_text_font(key, &pda_font_bold, 0); lv_obj_set_style_text_color(key, lv_color_white(), 0); lv_obj_set_style_text_align(key, LV_TEXT_ALIGN_CENTER, 0);
+            if (sys_.state.games.slots[i].started) {
+                auto *dot = lv_obj_create(tile); lv_obj_remove_style_all(dot); lv_obj_set_size(dot, 7, 7); lv_obj_align(dot, LV_ALIGN_RIGHT_MID, -5, 0);
+                lv_obj_set_style_radius(dot, 4, 0); lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0); lv_obj_set_style_bg_color(dot, lv_color_hex(0x2BA35C), 0);
+                lv_obj_clear_flag(dot, LV_OBJ_FLAG_CLICKABLE);
+            }
         }
-        label(body_, "Partidas salvas ao sair. Escolha um jogo.", 0, int(games::count)*29+1, 294);
         return;
     }
     const auto kind = games::Kind(v.document - 1); auto &g = sys_.state.games.slots[v.document - 1];
@@ -102,7 +112,7 @@ void Workspace::gameScreen() {
     button(body_, kind == games::Kind::Mines ? "Bandeira" : kind == games::Kind::Sudoku ? "Dica" : "Desfazer", 194, 0, 120, Command::GameSpecial, 0, 22);
     const std::string result = g.status == 1 ? "Você venceu!" : g.status == 2 ? "Fim de jogo" : "";
     if (kind == games::Kind::Merge) {
-        static const uint32_t colors[] = {0xD7E2D1, 0xEEE9D6, 0xE7D7AA, 0xEFC487, 0xE4A268, 0xD77B52, 0xBB563A, 0xC2B753, 0xA6A13E, 0x898934, 0x677D39, 0x365F43};
+        static const uint32_t colors[] = {0xDCE3F0, 0xFFF1C9, 0xFFDD8A, 0xFFB45C, 0xFF9142, 0xF26A4B, 0xE0435A, 0xB03A9A, 0x7E3FC0, 0x4B4FD0, 0x2468D6, 0x0B7A70};
         for (unsigned i = 0; i < 16; ++i) {
             const unsigned power = unsigned(g.board[i] - 'a');
             const std::string number = power ? std::to_string(uint32_t(1) << power) : "";
@@ -121,7 +131,7 @@ void Workspace::gameScreen() {
         for (unsigned i = 0; i < g.board.size(); ++i) {
             const char c = g.board[i]; const bool target = c == '.' || c == '*' || c == '+';
             const std::string text = c == '@' || c == '+' ? "@" : c == '$' || c == '*' ? "O" : target ? "+" : "";
-            const uint32_t bg = c == '#' ? style::ink : c == '*' ? 0x83A85E : c == '$' ? 0xD5A152 : target ? 0xBED9A1 : 0xE1E8DA;
+            const uint32_t bg = c == '#' ? style::ink : c == '*' ? 0x4DBE78 : c == '$' ? 0xD5A152 : target ? 0xBFE8CC : 0xE8EDF7;
             auto *tile=gameTile(text,left+int(i%width)*stepX,27+int(i/width)*stepY,stepX-1,stepY-1,bg,style::ink);
             if(!text.empty()) lv_obj_set_style_text_font(lv_obj_get_child(tile,0),large?&lv_font_montserrat_12:&lv_font_montserrat_16,0);
         }
@@ -137,7 +147,7 @@ void Workspace::gameScreen() {
         std::string text; uint32_t bg = style::card, ink = style::ink;
         if (sudoku) {
             text = g.board[i] == '0' ? "" : std::string(1, g.board[i]);
-            if (g.marks[i] != '0') bg = 0xD3DDCD; else ink = 0x21649C;
+            if (g.marks[i] != '0') bg = 0xD0DAEC; else ink = 0x21649C;
             if (games::conflict(g, i)) ink = 0xB82424;
         } else {
             const char mark = g.marks[i];
@@ -147,7 +157,7 @@ void Workspace::gameScreen() {
                 ink = g.board[i] == '*' ? 0xB82424 : g.board[i] == '1' ? 0x21649C : style::ink;
             }
             // Covered cells are drawn, never represented by a font glyph.
-            if(mark!='r'&&!(g.status==2&&g.board[i]=='*')) bg=0xC4D1C2;
+            if(mark!='r'&&!(g.status==2&&g.board[i]=='*')) bg=0x9DBBF2;
         }
         if (i == g.cursor) { bg = style::ink; if (ink != 0xB82424) ink = 0xFFFFFF; }
         const int x = sudoku?4+int(i % 9)*20+int(i % 9 / 3)*2:(320-int(width)*(g.board.size()==81?35:19))/2+int(i%width)*(g.board.size()==81?35:19);
@@ -156,7 +166,7 @@ void Workspace::gameScreen() {
         if(!sudoku&&g.marks[i]!='r'&&!(g.status==2&&g.board[i]=='*')) {
             lv_obj_set_style_border_width(tile,1,0);
             lv_obj_set_style_border_side(tile,LV_BORDER_SIDE_BOTTOM|LV_BORDER_SIDE_RIGHT,0);
-            lv_obj_set_style_border_color(tile,lv_color_hex(0x879C84),0);
+            lv_obj_set_style_border_color(tile,lv_color_hex(0x5D82CC),0);
         }
         if(!sudoku&&g.board.size()>81&&!text.empty()) lv_obj_set_style_text_font(lv_obj_get_child(tile,0),&lv_font_montserrat_12,0);
         if (i == g.cursor) { lv_obj_set_style_outline_width(tile, 1, 0); lv_obj_set_style_outline_color(tile, lv_color_hex(0xD5A152), 0); lv_obj_set_style_outline_pad(tile, 0, 0); }

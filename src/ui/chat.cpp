@@ -22,54 +22,58 @@ void Shell::buildChat() {
     lv_label_set_text(chatHint_,"Local / experimental");
     auto button = [&](const char *text,int x,int y,int width,bool clear) {
         auto *b=lv_btn_create(body_); style::button(b);
-        lv_obj_set_pos(b,x,y); lv_obj_set_size(b,width,28);
+        lv_obj_set_pos(b,x,y); lv_obj_set_size(b,width,clear?22:32); if(!clear) { style::primary(b); lv_obj_set_style_radius(b,16,0); }
         lv_obj_set_style_text_font(b,&lv_font_montserrat_12,0);
         lv_obj_set_user_data(b,reinterpret_cast<void *>(clear?1:0));
         lv_obj_add_event_cb(b,chatClicked,LV_EVENT_CLICKED,this);
         auto *label=lv_label_create(b); lv_label_set_text(label,text); lv_obj_center(label);
     };
-    button("Limpar",240,0,66,true);
+    button("Limpar",242,0,66,true);
     chatLog_=lv_obj_create(body_); lv_obj_remove_style_all(chatLog_);
-    lv_obj_set_pos(chatLog_,0,30); lv_obj_set_size(chatLog_,306,104);
+    lv_obj_set_pos(chatLog_,0,26); lv_obj_set_size(chatLog_,308,120);
     lv_obj_set_style_pad_all(chatLog_,3,0); lv_obj_set_style_pad_row(chatLog_,6,0);
     lv_obj_set_scroll_dir(chatLog_,LV_DIR_VER);
     lv_obj_set_scrollbar_mode(chatLog_,LV_SCROLLBAR_MODE_AUTO);
-    chatInput_=lv_textarea_create(body_); lv_obj_set_pos(chatInput_,0,140); lv_obj_set_size(chatInput_,234,30);
+    chatInput_=lv_textarea_create(body_); lv_obj_set_pos(chatInput_,0,150); lv_obj_set_size(chatInput_,236,32); lv_obj_set_style_radius(chatInput_,16,0);
     lv_textarea_set_one_line(chatInput_,true); lv_textarea_set_max_length(chatInput_,80);
-    lv_textarea_set_placeholder_text(chatInput_,"Digite seu pedido...");
-    lv_obj_set_style_pad_all(chatInput_,3,0); lv_obj_set_style_text_font(chatInput_,&pda_font,0);
+    lv_textarea_set_placeholder_text(chatInput_,"Mensagem");
+    lv_obj_set_style_pad_hor(chatInput_,12,0); lv_obj_set_style_pad_ver(chatInput_,5,0); lv_obj_set_style_text_font(chatInput_,&pda_font,0);
     for (lv_style_selector_t state : {lv_style_selector_t(0),lv_style_selector_t(LV_STATE_FOCUSED),lv_style_selector_t(LV_STATE_EDITED)}) {
-        lv_obj_set_style_bg_color(chatInput_,lv_color_hex(style::paper),state);
+        lv_obj_set_style_bg_color(chatInput_,lv_color_hex(style::surface),state);
         lv_obj_set_style_text_color(chatInput_,lv_color_hex(style::ink),state);
-        lv_obj_set_style_border_color(chatInput_,lv_color_hex(style::selected),state);
+        lv_obj_set_style_border_color(chatInput_,lv_color_hex(style::accent()),state);
         lv_obj_set_style_outline_width(chatInput_,0,state);
     }
-    lv_obj_set_style_bg_color(chatInput_,lv_color_hex(style::selected),LV_PART_CURSOR);
+    lv_obj_set_style_bg_color(chatInput_,lv_color_hex(style::accent()),LV_PART_CURSOR);
+    lv_obj_set_scrollbar_mode(chatInput_,LV_SCROLLBAR_MODE_OFF);
     lv_textarea_set_text(chatInput_,chatDraft_.c_str());
     lv_group_add_obj(focus_,chatInput_); lv_group_focus_obj(chatInput_);
     lv_obj_add_state(chatInput_,LV_STATE_EDITED);
-    button("Enviar",240,140,66,false);
+    button("Enviar",242,150,66,false);
     if (chatMessages_.empty()) chatMessages_.push_back({false,welcome});
     renderChatMessages();
-    lv_label_set_text(footer_,"Enter: enviar | Shift+$: limpar");
+    lv_label_set_text(footer_,"Enter: enviar  •  Shift+$: limpar  •  Segure a bola: início");
 }
 void Shell::renderChatMessages() {
     lv_obj_clean(chatLog_);
     int y=0;
     for (const auto &message:chatMessages_) {
         auto *bubble=lv_obj_create(chatLog_); lv_obj_remove_style_all(bubble);
-        lv_obj_set_pos(bubble,message.user?30:0,y);
+        lv_obj_set_pos(bubble,0,y);
         lv_obj_set_width(bubble,270); lv_obj_set_height(bubble,LV_SIZE_CONTENT);
-        lv_obj_set_style_pad_all(bubble,6,0); lv_obj_set_style_radius(bubble,6,0);
+        lv_obj_set_style_pad_all(bubble,6,0); lv_obj_set_style_radius(bubble,11,0);
         lv_obj_set_style_bg_opa(bubble,LV_OPA_COVER,0);
-        lv_obj_set_style_bg_color(bubble,lv_color_hex(message.user?style::selected:style::card),0);
+        lv_obj_set_style_bg_color(bubble,lv_color_hex(message.user?style::accent():style::surface),0);
         lv_obj_clear_flag(bubble,LV_OBJ_FLAG_SCROLLABLE);
-        auto *label=lv_label_create(bubble); lv_obj_set_width(label,258);
+        // Bubbles hug short messages and align right for the user.
+        lv_point_t size; lv_txt_get_size(&size,message.text.c_str(),&pda_font,0,0,244,LV_TEXT_FLAG_NONE);
+        const int width=size.x+2; lv_obj_set_width(bubble,width+20); lv_obj_set_style_pad_hor(bubble,10,0);
+        lv_obj_set_x(bubble,message.user?298-width-20:0);
+        auto *label=lv_label_create(bubble); lv_obj_set_width(label,width);
         lv_label_set_long_mode(label,LV_LABEL_LONG_WRAP);
         lv_obj_set_style_text_font(label,&pda_font,0);
         lv_obj_set_style_text_color(label,lv_color_hex(message.user?style::onSelected:style::ink),0);
-        std::string text=message.user?"Você: ":"Assistente: "; text+=message.text;
-        lv_label_set_text(label,text.c_str());
+        lv_label_set_text(label,message.text.c_str());
         lv_obj_update_layout(bubble);y+=lv_obj_get_height(bubble)+6;
     }
     lv_obj_update_layout(chatLog_);

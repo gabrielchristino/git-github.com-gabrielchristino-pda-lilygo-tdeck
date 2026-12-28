@@ -55,7 +55,7 @@ python tools/device.py --help
 - `preview/`: simulador LVGL, auditoria de fontes e exportação das capturas.
 - `test_bluetooth_pc.py` e `BluetoothReceiver.cs`: teste de recepção HID no Windows,
   com a janela receptora ativa e focada; não são necessários para usar o teclado.
-- `generate_font.ps1` e `generate_game_levels.py`: geradores das fontes e fases.
+- `generate_ui_assets.py` e `generate_game_levels.py`: geradores das fontes, ícones e fases.
 - `maps/build_pinheiros.py`: gera os vetores offline a partir do extrato OSM local.
 - `maps/analyze_addresses.py` e `maps/analyze_interpolation.py`: análise e exportação CNEFE.
 - `maps/flash_strings.py`: módulo compartilhado de compactação dos nomes; usado pelos geradores.

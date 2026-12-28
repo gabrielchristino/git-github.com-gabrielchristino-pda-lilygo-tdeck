@@ -1,0 +1,138 @@
+#include "pda/companion.h"
+#include <algorithm>
+namespace pda {
+std::string printable(const std::string &text) {
+    std::string out; bool space = false;
+    for (size_t i = 0; i < text.size();) {
+        const uint8_t c = uint8_t(text[i]); size_t n = c < 0x80 ? 1 : c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC0 ? 2 : 1;
+        n = std::min(n, text.size() - i);
+        uint32_t code = c < 0x80 ? c : c & (n == 2 ? 31 : n == 3 ? 15 : 7);
+        for (size_t j = 1; j < n; ++j) code = code << 6 | (uint8_t(text[i + j]) & 63);
+        if (c >= 0x80 && n == 1) code = 0;
+        const char *swap = nullptr;
+        switch (code) {
+        case 0x2010: case 0x2011: case 0x2012: case 0x2212: swap = "-"; break;
+        case 0x2015: swap = "\xE2\x80\x94"; break;
+        case 0x2032: swap = "'"; break;
+        case 0x2033: swap = "\""; break;
+        case 0x20AC: swap = "EUR"; break;
+        case 0x2192: swap = "->"; break;
+        case 0x202F: case 0x2009: case 0x2007: case 0x2003: case 0x2002: case '\t': swap = " "; break;
+        }
+        if (swap) out += swap;
+        else if (code == '\n' || (code >= 32 && code < 127) || (code >= 160 && code < 256 && code != 0xAD) || code == 0x2013 || code == 0x2014 ||
+            code == 0x2018 || code == 0x2019 || code == 0x201C || code == 0x201D || code == 0x2022 || code == 0x2026) out.append(text, i, n);
+        else space = true;
+        i += n;
+    }
+    if (space) { // Dropped characters leave no double or outer spaces behind.
+        std::string tidy; for (const char c : out) if (c != ' ' || (!tidy.empty() && tidy.back() != ' ' && tidy.back() != '\n')) tidy += c;
+        while (!tidy.empty() && (tidy.back() == ' ' || tidy.back() == '\n')) tidy.pop_back();
+        out.swap(tidy);
+    }
+    return out;
+}
+void Companion::send(const std::string &message) { if (online_ && out_.size() < 600) out_.push_back(message); }
+bool Companion::next(std::string &message) {
+    if (out_.empty()) return false;
+    message.swap(out_.front()); out_.pop_front(); return true;
+}
+void Companion::connected(uint32_t, int batteryPercent) {
+    out_.clear(); online_ = true; ++revision_; battery_ = batteryPercent; sentBattery_ = -2; finding_ = false;
+    call_ = PhoneCall(); music_ = PhoneMusic(); sync_.connected();
+    send(json::Object().put("t", "ver").put("fw", "PDA-OS").put("hw", "T-Deck").str());
+    setBattery(batteryPercent);
+}
+void Companion::disconnected() {
+    if (!online_) return;
+    online_ = false; finding_ = false; out_.clear(); call_ = PhoneCall(); music_ = PhoneMusic(); sync_.connected(); ++revision_;
+}
+void Companion::setBattery(int percent) {
+    battery_ = percent;
+    // The estimate comes from the voltage and moves by itself: small steps wait.
+    if (!online_ || percent < 0 || (sentBattery_ >= 0 && std::abs(sentBattery_ - percent) < 3)) return;
+    sentBattery_ = percent; send(json::Object().put("t", "status").put("bat", percent).str());
+}
+const PhoneNotice *Companion::notice(int64_t id) const { for (const auto &x : notices_) if (x.id == id) return &x; return nullptr; }
+unsigned Companion::unread() const { unsigned n = 0; for (const auto &x : notices_) n += x.unread; return n; }
+bool Companion::takeBanner(PhoneNotice &notice) {
+    if (!banner_) return false;
+    banner_ = false; notice = newest_; return true;
+}
+void Companion::notify(const json::Value &m) {
+    PhoneNotice x; x.id = m.integer("id"); x.at = system_->clockValid() ? system_->utc() : 0;
+    x.app = printable(m.text("src")); x.title = printable(m.text("title")); x.text = printable(m.text("body")); x.reply = m.flag("reply");
+    const std::string sender = printable(m.text("sender")), subject = printable(m.text("subject"));
+    if (x.title.empty()) x.title = sender.empty() ? subject : sender;
+    if (x.text.empty() && subject != x.title) x.text = subject;
+    if (x.app.empty()) x.app = "Aviso";
+    if (x.title.empty()) x.title = x.app;
+    bool repeated = false;
+    for (size_t i = 0; i < notices_.size(); ++i) if (notices_[i].id == x.id) {
+        repeated = notices_[i].title == x.title && notices_[i].text == x.text; if (repeated) x.unread = notices_[i].unread;
+        notices_.erase(notices_.begin() + i); break;
+    }
+    notices_.insert(notices_.begin(), x); if (notices_.size() > maxNotices) notices_.pop_back();
+    ++revision_;
+    if (repeated) return;
+    newest_ = x; banner_ = true;
+}
+void Companion::setTime(const json::Value &m) {
+    const int64_t utc = m.integer("utc"), zone = m.integer("tz", 10000);
+    if (utc < 1700000000 || utc > 4102444799LL) return;
+    const int64_t difference = system_->utc() - utc;
+    if (!system_->clockValid() || difference <= -2 || difference >= 2) system_->setClock(utc);
+    if (zone >= -720 && zone <= 840 && zone != system_->state.preferences.timezoneMinutes) {
+        system_->state.preferences.timezoneMinutes = int16_t(zone); system_->configure(); system_->changed(true);
+    }
+}
+void Companion::receive(const std::string &message) {
+    json::Value m; if (!online_ || !json::parse(message, m)) return;
+    const std::string type = m.text("t"); std::vector<std::string> answers;
+    if (sync_.receive(m, answers)) { for (const auto &x : answers) send(x); ++revision_; return; }
+    if (type == "notify") notify(m);
+    else if (type == "notify-") {
+        const int64_t id = m.integer("id");
+        notices_.erase(std::remove_if(notices_.begin(), notices_.end(), [&](const PhoneNotice &x) { return x.id == id; }), notices_.end());
+        if (newest_.id == id) banner_ = false;
+        ++revision_;
+    } else if (type == "musicinfo") { music_.track = printable(m.text("track")); music_.artist = printable(m.text("artist")); ++revision_; }
+    else if (type == "musicstate") { music_.playing = m.text("state") == "play"; ++revision_; }
+    else if (type == "call") {
+        const std::string command = m.text("cmd");
+        if (command == "incoming" || command == "start" || command == "outgoing" || command == "accept") {
+            call_.ringing = command == "incoming"; call_.active = !call_.ringing;
+            if (m.has("name")) call_.name = printable(m.text("name"));
+            if (m.has("number")) call_.number = printable(m.text("number"));
+        } else call_ = PhoneCall();
+        ++revision_;
+    } else if (type == "weather" && m.has("temp")) {
+        weather_.valid = true; weather_.temp = int(m.integer("temp")) - 273; weather_.high = int(m.integer("hi")) - 273; weather_.low = int(m.integer("lo")) - 273;
+        weather_.code = int(m.integer("code")); weather_.text = printable(m.text("txt")); weather_.place = printable(m.text("loc")); ++revision_;
+    } else if (type == "time") setTime(m);
+    else if (type == "phone") { phoneBattery_ = int(m.integer("bat", -1)); ++revision_; }
+    else if (type == "find") {
+        if (m.flag("n")) system_->ring("O celular está procurando o T-Deck."); else if (system_->timerAlertActive()) system_->dismissNotification();
+    }
+}
+void Companion::tick(uint32_t now) {
+    if (!online_) return;
+    std::vector<std::string> lists; sync_.tick(now, lists); for (const auto &x : lists) send(x);
+    if (finding_ && !findingSince_) findingSince_ = now | 1;
+    if (finding_ && uint32_t(now - findingSince_) >= 30000) findPhone(false);
+}
+void Companion::read(int64_t id) { for (auto &x : notices_) if (x.id == id && x.unread) { x.unread = false; ++revision_; } }
+void Companion::readAll() { for (auto &x : notices_) if (x.unread) { x.unread = false; ++revision_; } }
+void Companion::dismiss(int64_t id) {
+    send(json::Object().put("t", "notify").put("n", "dismiss").put("id", id).str());
+    notices_.erase(std::remove_if(notices_.begin(), notices_.end(), [&](const PhoneNotice &x) { return x.id == id; }), notices_.end()); ++revision_;
+}
+void Companion::dismissAll() { while (!notices_.empty()) dismiss(notices_.front().id); }
+bool Companion::reply(int64_t id, const std::string &text) {
+    const auto *x = notice(id); if (!online_ || !x || !x->reply || text.empty()) return false;
+    send(json::Object().put("t", "notify").put("n", "reply").put("id", id).put("msg", text).str()); read(id); return true;
+}
+void Companion::musicCommand(const char *name) { send(json::Object().put("t", "music").put("n", name).str()); }
+void Companion::findPhone(bool on) { if (!online_) return; finding_ = on; findingSince_ = 0; ++revision_; send(json::Object().put("t", "findPhone").put("n", on).str()); }
+void Companion::callCommand(const char *name) { send(json::Object().put("t", "call").put("n", name).str()); }
+}

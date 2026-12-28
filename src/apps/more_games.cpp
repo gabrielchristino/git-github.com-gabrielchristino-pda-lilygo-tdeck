@@ -19,8 +19,8 @@ void Workspace::extraGameScreen() {
             bool preview=false;
             if(g.level<4&&half==0) for(unsigned n=0;n<lengths[g.level];++n) if(i==g.cursor+n*(g.undoCursor?8:1)) preview=true;
             std::string text=shot=='x'?"X":shot=='o'?"·":"";
-            uint32_t bg=half==0&&g.board[p]!='.'?0x8CADA1:0xDDE7E7;
-            if(half==1&&g.status&&g.board[p]!='.') bg=0x8CADA1;
+            uint32_t bg=half==0&&g.board[p]!='.'?0x7FA3C4:0xD3E6F7;
+            if(half==1&&g.status&&g.board[p]!='.') bg=0x7FA3C4;
             if(preview) bg=0xD5A152;
             if(selected) bg=style::ink;
             gameTile(text,5+int(half)*160+int(i%8)*19,63+int(i/8)*19,18,18,bg,selected?0xFFFFFF:shot=='x'?0xB82424:0x21649C,active?int(i):-1);
@@ -36,7 +36,7 @@ void Workspace::extraGameScreen() {
         if(!g.marks.empty()) { const char *digits="0123456789abcdef"; fruit=unsigned(std::find(digits,digits+16,g.marks[0])-digits)*16+unsigned(std::find(digits,digits+16,g.marks[1])-digits); }
         for(unsigned i=0;i<128;++i) {
             const bool segment=std::find(body.begin(),body.end(),i)!=body.end();
-            auto *tile=gameTile(i==body[0]?"@":"",8+int(i%16)*19,50+int(i/16)*20,18,19,i==fruit?0xC45239:i==body[0]?0x183F34:segment?0x6A9850:0xDCE5D5,0xFFFFFF);
+            auto *tile=gameTile(i==body[0]?"@":"",8+int(i%16)*19,50+int(i/16)*20,18,19,i==fruit?0xC45239:i==body[0]?0x14663A:segment?0x3CA85F:0xDFF2E3,0xFFFFFF);
             if(i==fruit) lv_obj_set_style_radius(tile,LV_RADIUS_CIRCLE,0);
         }
         return;
@@ -62,7 +62,7 @@ void Workspace::extraGameScreen() {
         const auto path=g.undoStatus?games::searchPath(g,g.undoCursor,g.cursor):std::vector<unsigned>();
         const unsigned width=games::searchWidth(g); const bool large=g.board.size()>80;
         for(unsigned i=0;i<g.board.size();++i) {
-            uint32_t bg=g.undoBoard[i]=='1'?0xA3C48B:style::card;
+            uint32_t bg=g.undoBoard[i]=='1'?0x9ADBB0:style::card;
             if(std::find(path.begin(),path.end(),i)!=path.end()) bg=0xD5A152;
             if(i==g.cursor) bg=style::ink;
             auto *tile=gameTile(std::string(1,g.board[i]),(320-int(width)*(large?19:31))/2+int(i%width)*(large?19:31),27+int(i/width)*(large?16:26),large?18:30,large?15:25,bg,i==g.cursor?0xFFFFFF:style::ink,int(i));
@@ -99,7 +99,7 @@ void Workspace::extraGameScreen() {
         const char c=g.board[i]; const bool seen=g.marks[i]=='1';
         const char glyph=c=='E'?'g':c=='B'?'m':c=='O'||c=='o'?'o':c=='T'?'t':c=='H'?'+':c=='P'?'p':c=='Q'?'e':c=='X'?'b':c=='>'?'>':' ';
         std::string text=!seen?"":i==g.cursor?"@":glyph==' '?"":std::string(1,glyph);
-        uint32_t bg=!seen?0xB6C3AD:c=='#'?style::ink:style::card;
+        uint32_t bg=!seen?0x9AA5BD:c=='#'?style::ink:style::card;
         if(i==g.cursor) bg=g.undoSeed?0x8ABBD2:0xD5A152;
         const uint32_t ink=games::dungeonEnemy(c)?(c=='B'?0x7950A0:c=='O'||c=='o'?0x963E24:0xB82424):style::ink;
         auto *tile=gameTile(text,left+int(i%width)*16,top+int(i/width)*14,15,13,bg,ink);

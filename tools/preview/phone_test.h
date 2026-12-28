@@ -1,0 +1,89 @@
+// Phone app, notification banner, call, alarms and shared data on the screens.
+struct PhoneHost { pda::PhoneState state=pda::PhoneState::Off; std::string code="ABCD-EFGH-JKLM"; bool wrong=false; unsigned codes=0; };
+static PhoneHost phoneHost;
+static std::vector<std::string> phoneOutput(pda::Companion &c) { std::vector<std::string> all; std::string m; while(c.next(m)) all.push_back(m); return all; }
+static bool phoneSent(pda::Companion &c,const char *text) { for(const auto &m:phoneOutput(c)) if(m.find(text)!=std::string::npos) return true; return false; }
+static void auditText(lv_obj_t *root) {
+    if(lv_obj_has_flag(root,LV_OBJ_FLAG_HIDDEN)) return;
+    if(lv_obj_check_type(root,&lv_label_class)) checkGlyphText(lv_obj_get_style_text_font(root,LV_PART_MAIN),lv_label_get_text(root),"phone screens");
+    for(uint32_t i=0;i<lv_obj_get_child_cnt(root);++i) auditText(lv_obj_get_child(root,i));
+}
+static void phoneShot(const char *name) { save(name); auditText(lv_scr_act()); auditText(lv_layer_top()); }
+static void phoneTests() {
+    Memory memory; Host platform; platform.epoch=1798459200; // 2026-12-28 12:00 UTC
+    pda::System system; pda::Shell view; pda::Companion phone;
+    lv_obj_clean(lv_scr_act()); lv_obj_clean(lv_layer_top()); shell=&view; systemState=&system;
+    system.begin(&memory,&platform,milliseconds); system.state.preferences.timezoneMinutes=-180; system.state.preferences.sound=true; system.configure(); phone.begin(system);
+    pda::PhoneControl control; phoneHost=PhoneHost();
+    control.state=[] { return phoneHost.state; }; control.code=[] { return phoneHost.code; }; control.wrongCode=[] { return phoneHost.wrong; };
+    control.enable=[](bool on) { phoneHost.state=on?pda::PhoneState::Waiting:pda::PhoneState::Off; };
+    control.newCode=[] { ++phoneHost.codes; phoneHost.code="WXYZ-2345-6789"; };
+    view.setPhone(phone,control); view.begin(true,system); pump();
+    auto online=[&](bool on) { phoneHost.state=on?pda::PhoneState::Connected:pda::PhoneState::Waiting; if(on) phone.connected(milliseconds,80); else phone.disconnected(); phoneOutput(phone); pump(400); };
+    // Alarms.
+    launch("relogio"); click("Alarmes"); phoneShot("alarms-empty.ppm"); click("Novo");
+    require(system.state.alarms.size()==1 && system.state.session.editing,"new alarm opens its form");
+    fill(0,"730"); fill(1,"Academia"); click("seg"); click("qua"); click("sex"); phoneShot("alarm-form.ppm");
+    click("qua"); click("Salvar");
+    auto &alarm=system.state.alarms[0];
+    require(alarm.hour==7&&alarm.minute==30&&alarm.days==17&&alarm.enabled&&alarm.label=="Academia","alarm time, days and name");
+    const uint32_t firstAlarm=alarm.id;
+    click("Novo"); fill(0,"25"); click("Salvar"); require(chatTextPresent(lv_scr_act(),"Hora inválida"),"invalid alarm time is explained"); click("Voltar");
+    fill(0,"22:05"); click("Ligado"); click("Salvar"); require(system.state.alarms[1].hour==22&&!system.state.alarms[1].enabled,"alarm turned off"); phoneShot("alarms.ppm");
+    // Keyboard only: the row, the day buttons and back.
+    input(pda::Action::Move,0,1); input(pda::Action::Activate,0,0,13); require(system.state.session.document==firstAlarm,"ball opens the first alarm");
+    input(pda::Action::Activate,0,0,13); input(pda::Action::Move,0,1); input(pda::Action::Move,0,1); input(pda::Action::Move,1,0); input(pda::Action::Activate,0,0,13);
+    require(system.state.session.draft[2]!="17","ball reaches the day buttons"); input(pda::Action::Home); require(system.state.session.view==0&&system.state.alarms[0].days!=17,"back keeps a valid alarm");
+    input(pda::Action::Home); require(system.state.session.view==5,"back returns to the clock"); 
+    click("Alarmes"); system.state.alarms[0].days=0; system.state.alarms[0].at=0; pump(1100);
+    platform.epoch=1798459200+(7*60+30-9*60)*60+86400; const unsigned alerts=platform.alerts; pump(1100);
+    require(platform.alerts>alerts&&system.notification().find("Academia")!=std::string::npos&&system.timerAlertActive(),"alarm rings"); phoneShot("alarm-ringing.ppm");
+    input(pda::Action::Activate); require(!system.state.alarms[0].enabled,"an alarm without days rings once"); pump(400);
+    // First connection.
+    launch("celular"); require(system.state.session.home,"the phone app is never the saved session"); phoneShot("phone-off.ppm");
+    input(pda::Action::Activate,0,0,13); pump(); require(phoneHost.state==pda::PhoneState::Waiting&&chatTextPresent(lv_scr_act(),"ABCD-EFGH-JKLM"),"connecting shows the code"); phoneShot("phone-code.ppm");
+    click("Novo código"); click("Cancelar"); require(!phoneHost.codes,"new code can be cancelled"); click("Novo código"); phoneShot("phone-new-code.ppm"); click("Trocar"); require(phoneHost.codes==1&&chatTextPresent(lv_scr_act(),"WXYZ"),"new code");
+    phoneHost.wrong=true; input(pda::Action::Home); launch("celular"); phoneShot("phone-wrong-code.ppm"); phoneHost.wrong=false;
+    online(true); require(chatTextPresent(lv_scr_act(),"Nenhum aviso"),"connected"); phoneShot("phone-empty.ppm"); require(chatTextPresent(lv_scr_act(),"Conexão"),"tabs");
+    home(); pump();
+    // Weather, banner and badge at the home.
+    phone.receive("{\"t\":\"weather\",\"temp\":297,\"hi\":301,\"lo\":291,\"code\":801,\"txt\":\"Parcialmente nublado\",\"loc\":\"Aqui\"}");
+    const unsigned before=platform.alerts;
+    phone.receive("{\"t\":\"notify\",\"id\":7,\"src\":\"Mensagens\",\"title\":\"Marina\",\"body\":\"Oi! Vamos almoçar amanhã? 😀\",\"reply\":true}"); pump();
+    require(platform.alerts==before+1&&chatTextPresent(lv_layer_top(),"Marina"),"banner with sound"); phoneShot("home-phone.ppm");
+    type("no"); require(!shell->atHome()||chatTextPresent(lv_scr_act(),"no|"),"typing goes on under a banner"); input(pda::Action::Home);
+    lv_event_send(lv_obj_get_child(lv_layer_top(),lv_obj_get_child_cnt(lv_layer_top())-1),LV_EVENT_CLICKED,nullptr); pump();
+    require(!strcmp(title(),"Celular")&&chatTextPresent(lv_scr_act(),"almoçar")&&!phone.unread(),"banner opens the notification"); phoneShot("phone-notice.ppm");
+    type("Claro"); require(chatTextPresent(lv_scr_act(),"Para Marina"),"typing starts the reply"); 
+    phone.receive("{\"t\":\"notify\",\"id\":8,\"src\":\"Email\",\"title\":\"Conta de luz\",\"body\":\"Vence dia 5\"}"); pump(400);
+    type("!"); phoneShot("phone-reply.ppm"); input(pda::Action::Activate,0,0,13); pump();
+    require(phoneSent(phone,"Claro!"),"reply sent"); pump(7000); require(!chatTextPresent(lv_layer_top(),"Conta de luz"),"banner closes by itself");
+    for(int i=0;i<45;++i) phone.receive("{\"t\":\"notify\",\"id\":"+std::to_string(100+i)+",\"src\":\"App\",\"title\":\"Aviso "+std::to_string(i)+"\",\"body\":\"Texto\"}");
+    pump(400); require(phone.notices().size()==40,"bounded list"); phoneShot("phone-notices.ppm");
+    input(pda::Action::Activate,0,0,13); require(chatTextPresent(lv_scr_act(),"Dispensar"),"Enter opens the first notification"); click("Dispensar"); require(phoneSent(phone,"\"dismiss\"")&&phone.notices().size()==39,"dismissed on both");
+    click("Limpar todos"); pump(400); require(phone.notices().empty()&&chatTextPresent(lv_scr_act(),"Nenhum aviso"),"all dismissed"); phoneOutput(phone);
+    // Music.
+    phone.receive("{\"t\":\"musicinfo\",\"artist\":\"Tom Jobim\",\"track\":\"Águas de Março\"}"); phone.receive("{\"t\":\"musicstate\",\"state\":\"play\"}"); type("2"); pump(400); phoneShot("phone-music.ppm");
+    type(" "); require(phoneSent(phone,"pause"),"space pauses"); type("n"); require(phoneSent(phone,"next"),"next track"); type("+"); require(phoneSent(phone,"volumeup"),"volume");
+    phone.receive("{\"t\":\"phone\",\"bat\":64}"); type("3"); pump(400); phoneShot("phone-link.ppm");
+    lv_event_send(findButton(lv_scr_act(),"Procurar o celular"),LV_EVENT_CLICKED,nullptr); pump(); require(phoneSent(phone,"findPhone")&&phone.finding(),"find phone"); click("Parar de tocar o celular"); require(!phone.finding(),"stop finding");
+    click("Som dos avisos"); require(!system.state.sync.sound,"notification sound off"); click("Som dos avisos");
+    // Call: letters do nothing, the choice is explicit.
+    launch("notas"); click("Novo"); type("abc"); const std::string typed=system.state.notes.back().text;
+    phone.receive("{\"t\":\"call\",\"cmd\":\"incoming\",\"name\":\"Marina\",\"number\":\"+55 11 99999-0000\"}"); phoneOutput(phone); pump(); phoneShot("phone-call.ppm");
+    type("xyz"); require(system.state.notes.back().text==typed&&phoneOutput(phone).empty(),"letters are ignored during a call"); 
+    input(pda::Action::Move,-1,0); input(pda::Action::Activate); require(phoneSent(phone,"accept")&&!chatTextPresent(lv_layer_top(),"Atender"),"call accepted"); phone.receive("{\"t\":\"call\",\"cmd\":\"start\"}"); pump();
+    launch("celular"); require(chatTextPresent(lv_scr_act(),"Em chamada"),"active call"); lv_event_send(findButton(lv_scr_act(),"Em chamada"),LV_EVENT_CLICKED,nullptr); pump(); require(phoneSent(phone,"\"end\""),"hang up"); phone.receive("{\"t\":\"call\",\"cmd\":\"end\"}");
+    phone.receive("{\"t\":\"call\",\"cmd\":\"incoming\",\"number\":\"123\"}"); pump(); input(pda::Action::Backspace); require(phoneSent(phone,"ignore"),"silence"); phone.receive("{\"t\":\"call\",\"cmd\":\"end\"}"); pump();
+    // Data from the phone: open lists follow it and read-only records open whole.
+    phone.receive("{\"t\":\"sync-ask\",\"lib\":\"L1\",\"all\":false,\"k\":\"ncea\"}"); pump(); phoneOutput(phone);
+    launch("agenda"); phone.receive("{\"t\":\"put\",\"k\":\"e\",\"u\":\"w1\",\"h\":\"h1\",\"lock\":true,\"force\":false,\"r\":{\"title\":\"Tomar remédio\",\"start\":1798545600,\"end\":0,\"remind\":0,\"detail\":\"\"}}"); pump(400);
+    if(!system.state.appointments.empty()) {
+        require(system.locked(system.state.appointments[0].id),"locked record");
+        require(chatTextPresent(lv_scr_act(),"Tomar remédio"),"the open list shows new data"); input(pda::Action::Move,0,1); input(pda::Action::Activate,0,0,13);
+        require(chatTextPresent(lv_scr_act(),"Só dá para mudar")&&system.state.session.view==0,"read-only event"); phoneShot("agenda-locked.ppm"); click("Voltar");
+    } else require(false,"event from the phone");
+    launch("celular"); online(false); require(chatTextPresent(lv_scr_act(),"Procurando o celular"),"known phone away"); phoneShot("phone-away.ppm"); click("Desligar"); require(phoneHost.state==pda::PhoneState::Off,"link turned off");
+    home(); require(system.save(),"saves"); pda::System again; require(again.begin(&memory,&platform,0)==pda::LoadResult::Loaded&&again.state.alarms.size()==2&&again.state.sync.links.size()==1,"alarms and links reload");
+    puts("phone: alarms, first connection, banner, reply, music, find, calls, shared data and disconnection OK");
+}

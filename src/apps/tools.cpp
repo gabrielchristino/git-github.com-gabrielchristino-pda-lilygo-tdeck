@@ -1,5 +1,6 @@
 #include "pda/workspace.h"
 #include "pda/ui_style.h"
+#include "pda/ui_common.h"
 #include "pda/expression.h"
 #include "pda/datetime.h"
 #include <algorithm>
@@ -11,37 +12,49 @@ void Workspace::grid() {
     auto &v = sys_.state.session; const auto *sheet = findById(sys_.state.sheets, v.document);
     if (!sheet) return;
     contentFocus_ = true;
-    button(body_, "Lista", 0, 0, 48, Command::BackList);
-    button(body_, "Nome", 55, 0, 58, Command::Rename);
-    button(body_, "Excluir", 121, 0, 67, Command::DeleteItem);
-    button(body_, "Ajuda", 197, 0, 92, Command::Help);
-    const std::string address = std::string(1, char('A' + v.column)) + std::to_string(v.row + 1);
-    auto *source = label(body_, address + "  " + sheet->get(v.row, v.column), 0, 31, 292);
-    lv_label_set_long_mode(source, LV_LABEL_LONG_DOT); lv_obj_set_height(source, 18);
+    button(body_, "Lista", 0, 0, 60, Command::BackList, 0, 24);
+    button(body_, "Nome", 65, 0, 60, Command::Rename, 0, 24);
+    button(body_, "Excluir", 130, 0, 68, Command::DeleteItem, 0, 24);
+    button(body_, "Ajuda", 203, 0, 60, Command::Help, 0, 24);
+    // Formula bar.
+    auto *address = label(body_, std::string(1, char('A' + v.column)) + std::to_string(v.row + 1), 0, 29, 42);
+    lv_obj_set_style_text_font(address, &pda_font_bold, 0); lv_obj_set_style_text_align(address, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_color(address, lv_color_hex(style::accent()), 0);
+    auto *source = label(body_, sheet->get(v.row, v.column), 44, 28, 264);
+    lv_label_set_long_mode(source, LV_LABEL_LONG_DOT); lv_obj_set_height(source, 20); lv_obj_set_style_pad_hor(source, 6, 0);
+    lv_obj_set_style_bg_opa(source, LV_OPA_COVER, 0); lv_obj_set_style_bg_color(source, lv_color_hex(style::surface), 0); lv_obj_set_style_radius(source, 5, 0);
     const int firstRow = v.row / 5 * 5, firstColumn = v.column / 4 * 4;
+    auto header = [&](const std::string &text, int x, int y, int width, int height, bool active) {
+        auto *object = label(body_, text, x, y, width); lv_obj_set_height(object, height);
+        lv_obj_set_style_text_font(object, &pda_font_small, 0); lv_obj_set_style_text_align(object, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_style_pad_top(object, (height - 15) / 2, 0); lv_obj_set_style_bg_opa(object, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(object, lv_color_hex(active ? style::accent() : style::card), 0);
+        if (active) lv_obj_set_style_text_color(object, lv_color_white(), 0);
+    };
     for (int column = firstColumn; column < firstColumn + 4 && column < limits::columns; ++column)
-        label(body_, std::string(1, char('A' + column)), 29 + (column - firstColumn) * 66, 51, 60);
+        header(std::string(1, char('A' + column)), 28 + (column - firstColumn) * 70, 53, 69, 16, column == v.column);
     Evaluator evaluator(sheet);
     for (int row = firstRow; row < firstRow + 5 && row < limits::rows; ++row) {
-        label(body_, std::to_string(row + 1), 0, 73 + (row - firstRow) * 19, 27);
+        const int y = 70 + (row - firstRow) * 22; header(std::to_string(row + 1), 0, y, 27, 21, row == v.row);
         for (int column = firstColumn; column < firstColumn + 4 && column < limits::columns; ++column) {
             const Value value = evaluator.cell(row, column);
             const std::string text = value.kind == ValueKind::Text ? sheet->get(row, column) : value.display();
-            auto *cell = button(body_, text, 28 + (column - firstColumn) * 66, 71 + (row - firstRow) * 19,
-                62, Command::GridCell, row * 26 + column, 18);
+            auto *cell = button(body_, text, 28 + (column - firstColumn) * 70, y, 69, Command::GridCell, row * 26 + column, 21);
+            lv_obj_set_style_radius(cell, 0, 0); lv_obj_set_style_border_width(cell, 0, 0);
+            lv_obj_set_style_text_align(lv_obj_get_child(cell, 0), value.kind == ValueKind::Number ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_LEFT, 0);
             if (row == v.row && column == v.column) { v.selected = int16_t(focusables_.size() - 1); lv_group_focus_obj(cell); }
         }
     }
 }
 void Workspace::canvas() {
     auto &v = sys_.state.session; contentFocus_ = true;
-    button(body_, "Lista", 0, 0, 43, Command::BackList);
-    button(body_, "Nome", 49, 0, 53, Command::Rename);
-    button(body_, v.pen ? "Caneta*" : "Caneta", 108, 0, 62, Command::Pen);
-    button(body_, v.eraser ? "Borr.*" : "Borr.", 176, 0, 48, Command::Eraser);
-    button(body_, "Limpar", 230, 0, 62, Command::ClearCanvas);
+    button(body_, "Lista", 0, 0, 50, Command::BackList);
+    button(body_, "Nome", 53, 0, 52, Command::Rename);
+    button(body_, "Caneta", 108, 0, 60, Command::Pen);
+    button(body_, "Borracha", 171, 0, 74, Command::Eraser);
+    button(body_, "Limpar", 248, 0, 60, Command::ClearCanvas);
     canvasPixels_.resize(limits::sketchWidth * limits::sketchHeight);
-    canvas_ = lv_canvas_create(body_); lv_obj_set_pos(canvas_, 0, 32);
+    canvas_ = lv_canvas_create(body_); lv_obj_set_pos(canvas_, 10, 40);
     lv_canvas_set_buffer(canvas_, canvasPixels_.data(), limits::sketchWidth, limits::sketchHeight, LV_IMG_CF_TRUE_COLOR);
     lv_obj_add_flag(canvas_, LV_OBJ_FLAG_CLICKABLE); lv_obj_clear_flag(canvas_, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(canvas_, canvasTouch, LV_EVENT_ALL, this);
@@ -60,6 +73,8 @@ void Workspace::refreshCanvas() {
     for (int y = 0; y < limits::sketchHeight; ++y)
         for (int x = 0; x < limits::sketchWidth; ++x)
             canvasPixels_[y * limits::sketchWidth + x] = drawing->pixel(x, y) ? lv_color_hex(style::ink) : lv_color_hex(0xFFFFFF);
+    // Toolbar order: list, name, pen, eraser, clear.
+    if (focusables_.size() >= 5) { style::chosen(focusables_[2], v.pen); style::chosen(focusables_[3], v.eraser); }
     if (cursor_) lv_obj_set_pos(cursor_, v.x - 3, v.y - 3);
     lv_obj_invalidate(canvas_);
 }
@@ -82,15 +97,26 @@ void Workspace::canvasTouch(lv_event_t *event) {
     self->drawLine(x, y, true); self->touchDrawing_ = true;
 }
 void Workspace::clock() {
-    clockLabel_ = label(body_, "", 0, 0, 294);
-    stopwatchLabel_ = label(body_, "", 0, 48, 173);
-    timerLabel_ = label(body_, "", 0, 94, 173);
-    button(body_, sys_.state.stopwatchRunning ? "Pausa" : "Iniciar", 176, 50, 60, Command::Stopwatch);
-    button(body_, "Zerar", 243, 50, 49, Command::ResetStopwatch);
-    button(body_, sys_.state.timerRunning ? "Pausa" : "Iniciar", 176, 96, 60, Command::ToggleTimer);
-    button(body_, "Zerar", 243, 96, 49, Command::ResetTimer);
-    button(body_, "Ajustar hora", 0, 136, 138, Command::SetClock);
-    button(body_, "Definir timer", 150, 136, 142, Command::SetTimer);
+    clockLabel_ = label(body_, "", 4, 2, 150);
+    lv_obj_set_style_text_font(clockLabel_, &pda_font_clock, 0); lv_obj_set_style_text_color(clockLabel_, lv_color_hex(style::accent()), 0);
+    dateLabel_ = label(body_, "", 160, 4, 148); lv_obj_set_style_text_align(dateLabel_, LV_TEXT_ALIGN_RIGHT, 0);
+    for (int i = 0; i < 2; ++i) {
+        auto *panel = lv_obj_create(body_); lv_obj_remove_style_all(panel);
+        lv_obj_set_pos(panel, 0, 46 + i * 51); lv_obj_set_size(panel, 308, 47); lv_obj_set_style_radius(panel, 10, 0);
+        lv_obj_set_style_bg_opa(panel, LV_OPA_COVER, 0); lv_obj_set_style_bg_color(panel, lv_color_hex(style::surface), 0);
+        lv_obj_set_style_border_width(panel, 1, 0); lv_obj_set_style_border_color(panel, lv_color_hex(style::line), 0);
+        auto *name = label(body_, i ? "Temporizador" : "Cronômetro", 11, 49 + i * 51, 140);
+        lv_obj_set_style_text_font(name, &pda_font_small, 0); lv_obj_set_style_text_color(name, lv_color_hex(style::muted), 0);
+        auto *value = label(body_, "", 11, 64 + i * 51, 145); lv_obj_set_style_text_font(value, &pda_font_title, 0);
+        (i ? timerLabel_ : stopwatchLabel_) = value;
+    }
+    style::primary(button(body_, sys_.state.stopwatchRunning ? "Pausa" : "Iniciar", 164, 55, 72, Command::Stopwatch, 0, 29));
+    button(body_, "Zerar", 242, 55, 58, Command::ResetStopwatch, 0, 29);
+    style::primary(button(body_, sys_.state.timerRunning ? "Pausa" : "Iniciar", 164, 106, 72, Command::ToggleTimer, 0, 29));
+    button(body_, "Zerar", 242, 106, 58, Command::ResetTimer, 0, 29);
+    button(body_, "Alarmes", 0, 152, 99, Command::Alarms, 0, 29);
+    button(body_, "Hora", 104, 152, 99, Command::SetClock, 0, 29);
+    button(body_, "Timer", 208, 152, 100, Command::SetTimer, 0, 29);
     refreshClock();
 }
 static std::string duration(uint64_t milliseconds, bool tenths) {
@@ -104,44 +130,51 @@ static std::string duration(uint64_t milliseconds, bool tenths) {
 }
 void Workspace::refreshClock() {
     if (!clockLabel_) return;
-    std::string text;
     if (sys_.clockValid()) {
-        text = formatCivil(sys_.utc(), sys_.state.preferences.timezoneMinutes);
         const auto date = fromUtc(sys_.utc(), sys_.state.preferences.timezoneMinutes);
-        char seconds[8]; snprintf(seconds, sizeof(seconds), ":%02d", date.second); text += seconds;
-    } else text = "Hora não ajustada\nAjuste para ativar lembretes.";
-    if (strcmp(lv_label_get_text(clockLabel_), text.c_str())) lv_label_set_text(clockLabel_, text.c_str());
-    const auto stopwatch = "Cronômetro\n" + duration(sys_.state.stopwatchMs, true);
-    const auto timer = "Temporizador\n" + duration(sys_.state.timerMs, false);
-    if (strcmp(lv_label_get_text(stopwatchLabel_), stopwatch.c_str())) lv_label_set_text(stopwatchLabel_, stopwatch.c_str());
-    if (strcmp(lv_label_get_text(timerLabel_), timer.c_str())) lv_label_set_text(timerLabel_, timer.c_str());
+        char text[8]; snprintf(text, sizeof(text), "%02d:%02d", date.hour, date.minute); ui::setText(clockLabel_, text);
+        snprintf(text, sizeof(text), "%02d s", date.second);
+        ui::setText(dateLabel_, std::string(ui::weekDayName(weekDay(date))) + "\n" + std::to_string(date.day) + " de " + ui::monthName(date.month) + "  " + text);
+    } else { ui::setText(clockLabel_, "--:--"); ui::setText(dateLabel_, "Hora não ajustada\nAjuste ou use o GPS"); }
+    ui::setText(stopwatchLabel_, duration(sys_.state.stopwatchMs, true));
+    ui::setText(timerLabel_, duration(sys_.state.timerMs, false));
 }
 void Workspace::calculator() {
     form_ = Form::Calculator; auto &v = sys_.state.session;
-    if (v.draft.size() != 1) { v.draft = {sys_.state.calculator}; v.field = 0; v.editing = true; }
+    if (v.draft.size() != 1) { v.draft = {sys_.state.calculator}; v.field = 0; v.editing = true; v.caret = uint32_t(sys_.state.calculator.size()); }
     v.form = uint8_t(Form::Calculator); v.view = 6;
-    button(body_, "Calcular", 0, 0, 90, Command::SaveForm);
-    button(body_, "Símbolos", 100, 0, 90, Command::Symbols);
-    button(body_, "Ajuda", 201, 0, 90, Command::Help);
-    formFields({"Expressão: + - * / ( )"}, v.draft, {false});
+    style::primary(button(body_, "Calcular", 0, 0, 98, Command::SaveForm));
+    button(body_, "Símbolos", 105, 0, 98, Command::Symbols);
+    button(body_, "Ajuda", 210, 0, 98, Command::Help);
+    formFields({"Conta com + - * / ( )"}, v.draft, {false});
     lv_textarea_set_cursor_pos(fields_[0], int32_t(v.caret));
     if (v.editing) fieldFocus(0, true);
-    const Value value = Evaluator().expression(sys_.state.calculator);
-    label(body_, sys_.state.calculator.empty() ? "Digite uma expressão e pressione Enter." : "= " + value.display(), 0, 115, 290);
+    answer_ = label(body_, "", 0, 98, 304); refreshAnswer();
+}
+void Workspace::refreshAnswer() {
+    if (!answer_) return;
+    const auto &text = sys_.state.calculator; const bool blank = text.empty();
+    const std::string result = blank ? "Digite a conta" : Evaluator().expression(text).display();
+    lv_obj_set_style_text_align(answer_, blank ? LV_TEXT_ALIGN_CENTER : LV_TEXT_ALIGN_RIGHT, 0);
+    lv_obj_set_style_text_color(answer_, lv_color_hex(blank ? style::muted : style::accent()), 0);
+    lv_obj_set_style_text_font(answer_, blank ? &pda_font : result.size() <= 14 ? &lv_font_montserrat_28 : &pda_font_title, 0);
+    ui::setText(answer_, blank ? result : "= " + result);
 }
 void Workspace::settings() {
+    const auto &p = sys_.state.preferences;
+    row(body_, "Tela, economia e fuso", "Brilho " + std::to_string(p.brightness) + " de 16", 0, Command::EditSettings, 0, "", 0);
+    toggle("Som", p.sound, 41, Command::Sound);
+    row(body_, "Testar som", "", 78, Command::TestSound, 0, "", 0, 34);
+    toggle("Trocar _- por = ao digitar", p.composeSymbols, 115, Command::Composition);
+    row(body_, "Salvar agora", "", 152, Command::SaveNow, 0, "", 0, 34);
+    row(body_, "Exportar cópia para o SD", "", 189, Command::Export, 0, "", 0, 34);
+    int y = 228;
+    if (!sys_.store.ready()) { row(body_, "Preparar memória", "Pede confirmação", y, Command::Initialize, 0, "", 0); y += 42; }
     std::string status = sys_.store.description();
     if (!sys_.store.error().empty()) status += "\n" + sys_.store.error();
     status += "\nVersão salva: " + std::to_string(sys_.store.generation());
-    auto *text = label(body_, status, 0, 0, 290);
-    lv_obj_update_layout(text); const int y = lv_obj_get_height(text) + 8;
-    button(body_, "Tela, economia e fuso", 0, y, 290, Command::EditSettings);
-    button(body_, std::string("Som: ") + (sys_.state.preferences.sound ? "ligado" : "desligado"), 0, y + 35, 290, Command::Sound);
-    button(body_, "Testar som", 0, y + 70, 290, Command::TestSound);
-    button(body_, std::string("Composição _- para =: ") + (sys_.state.preferences.composeSymbols ? "ligada" : "desligada"), 0, y + 105, 290, Command::Composition);
-    button(body_, "Salvar agora", 0, y + 140, 290, Command::SaveNow);
-    button(body_, "Exportar cópia para SD", 0, y + 175, 290, Command::Export);
-    if (!sys_.store.ready()) button(body_, "Preparar memória (confirmar)", 0, y + 210, 290, Command::Initialize);
-    else label(body_, "Memória pronta. Atualizar o firmware preserva os dados.", 0, y + 210, 290);
+    if (sys_.store.ready()) status += "\nAtualizar o sistema preserva os dados.";
+    auto *about = label(body_, status, 4, y, 300);
+    lv_obj_set_style_text_font(about, &pda_font_small, 0); lv_obj_set_style_text_color(about, lv_color_hex(style::muted), 0);
 }
 }

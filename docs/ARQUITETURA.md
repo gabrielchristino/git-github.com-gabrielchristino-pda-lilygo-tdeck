@@ -42,7 +42,7 @@ de um campo, inclusive na planilha após entrar na edição.
 WASD é convertido em movimento no shell e no workspace conforme o contexto:
 menus, conteúdo e confirmações navegam; campos e buscas em modo texto recebem
 as letras. Shift+$ (byte 0x04 do teclado original) alterna digitação/busca com
-navegação. Nos campos, navegação move o cursor e Enter encerra a edição. Na
+navegação; o início (`src/ui/home.cpp`) e as listas começam em busca. Nos campos, navegação move o cursor e Enter encerra a edição. Na
 paleta, W/S avança uma linha de oito símbolos. Os modos de teclado são locais à
 interface e começam em texto ao abrir/restaurar um campo, sem mudar o snapshot.
 
@@ -57,18 +57,20 @@ de acentos usa a mesma função dos filtros de busca, preservando a grafia na te
 
 `core/more_games.cpp` contém os cinco jogos adicionais; `apps/more_games.cpp`
 contém suas telas. O schema 4 aceita os três anteriores e acrescenta os novos
-estados. Apenas Cobrinha depende de tick: um passo a cada 350–126 ms conforme a
+estados. O schema 5 lê os quatro anteriores e acrescenta alarmes e os vínculos com
+o celular; um firmware mais antigo não abre dados gravados por ele. Apenas Cobrinha depende de tick: um passo a cada 350–126 ms conforme a
 pontuação, com direção pendente limitada a uma curva por passo e pausa ao sair,
 restaurar ou receber avisos. Batalha Naval usa caça aleatória e vizinhança dos
 acertos conhecidos. Caça-palavras compartilha o banco próprio de português e
 sempre posiciona seus seis alvos. Masmorras são labirintos conectados, com neblina
 explorada persistente e inimigos que agem apenas depois do jogador.
 
-Clique curto é emitido ao soltar. Segurar por 700 ms solicita início, sem clique
+Clique curto é emitido ao soltar. Segurar por 700 ms volta um nível, sem clique
 curto anterior. Textareas recebem caracteres, backspace e movimentos de cursor.
 Clique encerra a edição para navegar por campos e ações. A paleta de símbolos e
 a composição de pares evitam depender de modificadores que o teclado não exponha.
-A fonte derivada de DejaVu inclui português e usa os ícones LVGL como fallback.
+As fontes Noto Sans incluem português e usam os ícones LVGL como fallback. Fontes e
+ícones dos aplicativos são gerados por `tools/generate_ui_assets.py`.
 
 ## Documentos e sessão
 
@@ -96,6 +98,13 @@ O timer persiste restante e prazo UTC. Retoma pela hora quando confiável ou fic
 pausado com o restante do checkpoint. Alarmes são globais e o estado de disparo
 é salvo. O som tem duração limitada. A tela reduz e apaga por inatividade, mas o
 loop continua executando. A primeira interação acorda sem acionar um controle.
+
+## Ligação com o celular
+
+`hal/bluetooth` oferece o UART ao lado do teclado HID, `hal/phone` junta a cifra
+(`core/secure_link`) e o `core/companion`, e `core/sync` mantém os registros iguais.
+As telas ficam em `ui/phone.cpp`. O núcleo não depende do aparelho e é o mesmo usado
+nos testes do app. Regras e protocolo: [ECOSSISTEMA.md](ECOSSISTEMA.md).
 
 ## Fórmulas
 
@@ -129,7 +138,7 @@ como prontas.
 - [LilyGO T-Deck](https://github.com/Xinyuan-LilyGO/T-Deck).
 - [LVGL e entradas](https://docs.lvgl.io/8.3/overview/indev.html).
 - [littlefs e recuperação após falta de energia](https://github.com/littlefs-project/littlefs).
-- [Fonte DejaVu e licença local](../licenses/DejaVu.txt).
+- [Fonte Noto Sans e licença local](../licenses/NotoSans-OFL.txt).
 - [Registro de validação](../VALIDACAO.md).
 
 ## Assistente e serviços locais

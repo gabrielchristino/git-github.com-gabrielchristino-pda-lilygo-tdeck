@@ -5,6 +5,7 @@
 #include <Wire.h>
 #include <TFT_eSPI.h>
 #include <lvgl.h>
+#include <esp_heap_caps.h>
 #include "TouchDrvGT911.hpp"
 
 namespace pda { namespace hal {
@@ -41,13 +42,17 @@ static uint8_t readBallLevels() {
         (digitalRead(up) ? 4 : 0) | (digitalRead(down) ? 8 : 0));
 }
 
+static uint32_t flushTime = 0;
+uint32_t displayFlushMicros() { return flushTime; }
 static void flush(lv_disp_drv_t *driver, const lv_area_t *area, lv_color_t *pixels) {
     const uint32_t width = area->x2 - area->x1 + 1;
     const uint32_t height = area->y2 - area->y1 + 1;
+    const uint32_t started = micros();
     tft.startWrite();
     tft.setAddrWindow(area->x1, area->y1, width, height);
     tft.pushColors(reinterpret_cast<uint16_t *>(pixels), width * height, false);
     tft.endWrite();
+    flushTime += micros() - started;
     lv_disp_flush_ready(driver);
 }
 
@@ -106,9 +111,11 @@ bool begin() {
     lv_init();
     // LVGL expects a PIXEL count here, not the allocation size in bytes.
     static constexpr uint32_t pixelCount = 320 * 40;
-    auto *pixels = static_cast<lv_color_t *>(ps_malloc(pixelCount * sizeof(lv_color_t)));
+    // Rendering in internal RAM is several times faster than in PSRAM.
+    auto *pixels = static_cast<lv_color_t *>(heap_caps_malloc(pixelCount * sizeof(lv_color_t), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+    if (!pixels) pixels = static_cast<lv_color_t *>(ps_malloc(pixelCount * sizeof(lv_color_t)));
     if (!pixels) {
-        Serial.println("PDA: falha ao alocar buffer PSRAM");
+        Serial.println("PDA: falha ao alocar buffer de video");
         return false;
     }
     static lv_disp_draw_buf_t buffer;

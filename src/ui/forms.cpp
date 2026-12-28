@@ -5,29 +5,32 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
+#include <stdio.h>
 
 namespace pda {
 void Workspace::formFields(const std::vector<std::string> &names, const std::vector<std::string> &values, const std::vector<bool> &multiline) {
     multiline_ = multiline;
-    int y = 37;
+    const bool note = form_ == Form::Note;
+    int y = note ? 31 : 34;
     for (size_t i = 0; i < names.size(); ++i) {
-        label(body_, names[i], 0, y, 290); y += 19;
+        const int height = note ? (i ? 118 : 30) : multiline[i] ? 97 : 32;
+        if (!note) {
+            auto *name = label(body_, names[i], 2, y, 300); y += 15;
+            lv_obj_set_style_text_font(name, &pda_font_small, 0); lv_obj_set_style_text_color(name, lv_color_hex(style::muted), 0);
+        }
         auto *area = lv_textarea_create(body_);
-        lv_obj_set_pos(area, 0, y); lv_obj_set_size(area, 292, multiline[i] ? 97 : 33);
-        lv_obj_set_style_pad_all(area, 4, 0); lv_obj_set_style_radius(area, 3, 0);
+        lv_obj_set_pos(area, 0, y); lv_obj_set_size(area, 308, height);
+        lv_obj_set_style_pad_hor(area, 9, 0); lv_obj_set_style_pad_ver(area, 5, 0); lv_obj_set_style_radius(area, 9, 0);
         lv_obj_set_style_bg_color(area, lv_color_hex(style::field), 0);
         lv_obj_set_style_text_color(area, lv_color_hex(style::ink), 0);
-        lv_obj_set_style_text_font(area, &pda_font, 0);
-        lv_obj_set_style_border_color(area, lv_color_hex(style::muted), 0);
-        lv_obj_set_style_border_width(area, 1, 0);
-        lv_obj_set_style_outline_width(area, 0, LV_STATE_FOCUSED);
-        lv_obj_set_style_border_width(area, 1, LV_STATE_EDITED);
-        lv_obj_set_style_border_color(area, lv_color_hex(style::selected), LV_STATE_EDITED);
-        if (form_ == Form::Note && !multiline[i]) {
-            lv_obj_set_style_border_side(area, LV_BORDER_SIDE_BOTTOM, 0);
-            lv_obj_set_style_border_color(area, lv_color_hex(style::line), 0);
-            lv_obj_set_style_radius(area, 0, 0);
+        lv_obj_set_style_text_font(area, note && !i ? &pda_font_bold : &pda_font, 0);
+        for (lv_style_selector_t state : {lv_style_selector_t(0), lv_style_selector_t(LV_STATE_FOCUSED), lv_style_selector_t(LV_STATE_EDITED)}) {
+            lv_obj_set_style_outline_width(area, 0, state);
+            lv_obj_set_style_border_width(area, state == LV_STATE_EDITED ? 2 : 1, state);
+            lv_obj_set_style_border_color(area, lv_color_hex(state ? style::accent() : style::line), state);
         }
+        lv_obj_set_style_border_color(area, lv_color_hex(style::accent()), LV_PART_CURSOR | LV_STATE_FOCUSED);
+        if (note) lv_textarea_set_placeholder_text(area, i ? "Escreva aqui" : "Título");
         lv_textarea_set_one_line(area, !multiline[i]);
         lv_textarea_set_max_length(area, multiline[i] && form_ == Form::Note ? 4096 : form_ == Form::Cell || form_ == Form::Calculator ? 256 : multiline[i] ? 256 : 64);
         lv_textarea_set_text(area, values[i].c_str());
@@ -35,7 +38,7 @@ void Workspace::formFields(const std::vector<std::string> &names, const std::vec
         lv_obj_add_event_cb(area, clicked, LV_EVENT_CLICKED, this);
         lv_obj_add_event_cb(area, changed, LV_EVENT_VALUE_CHANGED, this);
         lv_group_add_obj(focus_, area); focusables_.push_back(area); fields_.push_back(area);
-        y += multiline[i] ? 106 : 43;
+        y += height + (note ? 3 : 7);
     }
 }
 void Workspace::editor(Form form, bool restoreDraft) {
@@ -69,23 +72,41 @@ void Workspace::editor(Form form, bool restoreDraft) {
         values = {std::to_string(s.preferences.brightness),std::to_string(s.preferences.dimSeconds),std::to_string(s.preferences.offSeconds),std::to_string(s.preferences.timezoneMinutes)};
         multiline = {false,false,false,false};
     }
+    else if (form == Form::Alarm) {
+        auto *x = findById(s.alarms, v.document); if (!x) { v.view = 0; rendering_ = alreadyRendering; render(); return; }
+        char time[8]; snprintf(time, sizeof(time), "%02u:%02u", unsigned(x->hour % 24), unsigned(x->minute % 60));
+        // The last two have buttons instead of text fields.
+        names = {"Hora (7, 730 ou 07:30)", "Nome (opcional)"}; values = {time, x->label, std::to_string(x->days), x->enabled ? "1" : "0"}; multiline = {false,false};
+    }
     if (values.empty()) { rendering_ = alreadyRendering; return; }
     if (!restoreDraft || v.draft.size() != values.size()) {
         v.draft = values; v.field = form == Form::Note ? 1 : 0; v.caret = 0; v.editing = true;
     }
     v.view = 1; v.form = uint8_t(form);
-    button(body_, "Salvar", 0, 0, 64, Command::SaveForm);
-    button(body_, "Símbolos", 73, 0, 81, Command::Symbols);
-    if (form == Form::Note || form == Form::Contact || form == Form::Event || form == Form::Rename)
-        button(body_, "Excluir", 164, 0, 66, Command::DeleteItem);
-    if (form == Form::Note) button(body_, "Lista", 239, 0, 53, Command::BackList);
+    style::primary(button(body_, "Salvar", 0, 0, 70, Command::SaveForm));
+    button(body_, "Símbolos", 76, 0, 80, Command::Symbols);
+    if (form == Form::Note || form == Form::Contact || form == Form::Event || form == Form::Rename || form == Form::Alarm)
+        button(body_, "Excluir", 162, 0, 70, Command::DeleteItem);
+    if (form == Form::Note) button(body_, "Lista", 238, 0, 70, Command::BackList);
+    if (form == Form::Alarm) { auto *on = button(body_, v.draft[3] == "1" ? "Ligado" : "Desligado", 238, 0, 70, Command::AlarmOn); style::chosen(on, v.draft[3] == "1"); }
     formFields(names, v.draft, multiline);
+    if (form == Form::Alarm) alarmButtons();
     const size_t index = std::min<size_t>(v.field, fields_.size() - 1);
     field_ = index;
     lv_textarea_set_cursor_pos(fields_[index], restoreDraft ? int32_t(v.caret) : LV_TEXTAREA_CURSOR_LAST);
     if (v.editing) fieldFocus(index, true);
     lv_obj_update_layout(body_); rendering_ = alreadyRendering;
     if (!alreadyRendering) { sys_.changed(true); refreshFooter(); }
+}
+void Workspace::alarmButtons() {
+    static const char *names[] = {"seg", "ter", "qua", "qui", "sex", "sáb", "dom"};
+    const int days = atoi(sys_.state.session.draft[2].c_str());
+    for (int i = 0; i < 7; ++i) {
+        auto *day = button(body_, names[i], i * 44, 144, 41, Command::AlarmDay, i, 30); style::chosen(day, days >> i & 1);
+        lv_obj_set_style_border_width(day, 3, LV_STATE_FOCUSED); lv_obj_set_style_border_color(day, lv_color_hex(style::ink), LV_STATE_FOCUSED);
+        lv_obj_set_style_bg_color(day, lv_color_hex(days >> i & 1 ? style::accent() : style::surface), LV_STATE_FOCUSED);
+        lv_obj_set_style_text_color(day, lv_color_hex(days >> i & 1 ? style::onSelected : style::ink), LV_STATE_FOCUSED);
+    }
 }
 void Workspace::fieldFocus(size_t index, bool edit) {
     if (index >= fields_.size()) return;
@@ -107,6 +128,7 @@ void Workspace::syncFields() {
     auto &v = sys_.state.session;
     std::vector<std::string> values;
     for (auto *field : fields_) values.emplace_back(lv_textarea_get_text(field));
+    for (size_t i = values.size(); form_ == Form::Alarm && i < v.draft.size(); ++i) values.push_back(v.draft[i]);
     if (values == v.draft) return;
     v.draft = std::move(values);
     if (form_ == Form::Note && v.draft.size() == 2) {
@@ -119,7 +141,7 @@ void Workspace::syncFields() {
         auto *event = findById(sys_.state.appointments, v.document); if (event) event->draft = v.draft;
     } else if (form_ == Form::Cell && v.draft.size() == 1) {
         auto *sheet = findById(sys_.state.sheets, v.document); if (sheet) sheet->set(v.row, v.column, v.draft[0]);
-    } else if (form_ == Form::Calculator && v.draft.size() == 1) sys_.state.calculator = v.draft[0];
+    } else if (form_ == Form::Calculator && v.draft.size() == 1) { sys_.state.calculator = v.draft[0]; refreshAnswer(); }
     sys_.changed();
 }
 void Workspace::insert(const std::string &text) {
@@ -156,49 +178,68 @@ static bool integer(const std::string &text, long minimum, long maximum, long &v
     char *end = nullptr; value = strtol(text.c_str(), &end, 10);
     return end && !*end && value >= minimum && value <= maximum;
 }
-void Workspace::saveForm() {
+// "7", "730", "0730", "7:30", "7.30" or "7 30": the ':' needs a second key here.
+static bool clockTime(const std::string &text, long &hour, long &minute) {
+    std::string digits; size_t split = 0;
+    for (const char c : text) {
+        if (c >= '0' && c <= '9') digits += c;
+        else if ((c == ':' || c == '.' || c == ',' || c == ' ' || c == 'h') && !split && !digits.empty()) split = digits.size();
+        else if (c != ' ') return false;
+    }
+    if (!split) split = digits.size() > 2 ? digits.size() - 2 : digits.size();
+    if (split > 2 || digits.size() > split + 2) return false;
+    minute = 0;
+    return integer(digits.substr(0, split), 0, 23, hour) && (digits.size() == split || integer(digits.substr(split), 0, 59, minute));
+}
+bool Workspace::saveForm(bool quiet) {
     checkpoint(); auto &s = sys_.state; auto &v = s.session; const auto values = v.draft;
     if (form_ == Form::Calculator) {
-        const Value result = Evaluator().expression(s.calculator);
-        message("Resultado:\n" + result.display()); return;
+        // The result is already on screen; keep the expression ready to change.
+        v.editing = true; v.caret = lv_textarea_get_cursor_pos(fields_[0]); sys_.changed(true); render(); return true;
     }
     if (form_ == Form::Note && values.size() == 2) { v.view = 0; }
     else if (form_ == Form::Contact && values.size() == 4) {
-        if (values[0].empty()) { message("Preencha o nome do contato."); return; }
+        if (values[0].empty()) { if (!quiet) message("Preencha o nome do contato."); return false; }
         auto *x = findById(s.contacts, v.document);
         if (x) { x->name = values[0]; x->phone = values[1]; x->email = values[2]; x->detail = values[3]; } v.view = 0;
     } else if (form_ == Form::Event && values.size() == 5) {
         CivilTime start, end; long reminder = 0;
         if (values[0].empty() || !parseCivil(values[1], start) || (!values[2].empty() && !parseCivil(values[2], end)) ||
-            !integer(values[3], -1, 10080, reminder)) { message("Confira título, datas e lembrete. Use DD/MM/AAAA HH:MM; -1 desliga o lembrete."); return; }
+            !integer(values[3], -1, 10080, reminder)) { if (!quiet) message("Confira título, datas e lembrete. Use DD/MM/AAAA HH:MM; -1 desliga o lembrete."); return false; }
         const int64_t startUtc = toUtc(start, s.preferences.timezoneMinutes), endUtc = values[2].empty() ? 0 : toUtc(end, s.preferences.timezoneMinutes);
-        if (endUtc && endUtc < startUtc) { message("O fim deve ser igual ou posterior ao início."); return; }
+        if (endUtc && endUtc < startUtc) { if (!quiet) message("O fim deve ser igual ou posterior ao início."); return false; }
         auto *x = findById(s.appointments, v.document);
         if (x) { x->title = values[0]; x->start = startUtc; x->end = endUtc; x->reminderMinutes = int16_t(reminder); x->detail = values[4]; x->alerted = false; x->draft.clear(); } v.view = 0;
     } else if (form_ == Form::Cell && values.size() == 1) {
         auto *x = findById(s.sheets, v.document);
-        if (!x || !x->set(v.row, v.column, values[0])) { message("Limite de 512 células preenchidas ou 256 bytes por célula atingido."); return; }
+        if (!x || !x->set(v.row, v.column, values[0])) { if (!quiet) message("Limite de 512 células preenchidas ou 256 bytes por célula atingido."); return false; }
         v.view = 4;
     } else if (form_ == Form::Rename && values.size() == 1) {
-        if (values[0].empty()) { message("Preencha o nome."); return; }
+        if (values[0].empty()) { if (!quiet) message("Preencha o nome."); return false; }
         if (app_ == AppId::Draw) { auto *x = findById(s.sketches, v.document); if (x) x->title = values[0]; v.view = 3; }
         else { auto *x = findById(s.sheets, v.document); if (x) x->title = values[0]; v.view = 4; }
     } else if (form_ == Form::Clock && values.size() == 1) {
         CivilTime date;
-        if (!parseCivil(values[0], date) || !sys_.setClock(toUtc(date, s.preferences.timezoneMinutes))) { message("Data inválida. Use DD/MM/AAAA HH:MM (2000 a 2099)."); return; }
+        if (!parseCivil(values[0], date) || !sys_.setClock(toUtc(date, s.preferences.timezoneMinutes))) { if (!quiet) message("Data inválida. Use DD/MM/AAAA HH:MM (2000 a 2099)."); return false; }
         v.view = 5;
     } else if (form_ == Form::Timer && values.size() == 1) {
         long minutes = 0;
-        if (!integer(values[0], 1, 525600, minutes)) { message("Use minutos inteiros de 1 a 525600."); return; }
+        if (!integer(values[0], 1, 525600, minutes)) { if (!quiet) message("Use minutos inteiros de 1 a 525600."); return false; }
         sys_.startTimer(uint64_t(minutes) * 60000); v.view = 5;
+    } else if (form_ == Form::Alarm && values.size() == 4) {
+        long hour = 0, minute = 0;
+        if (!clockTime(values[0], hour, minute)) { if (!quiet) message("Hora inválida. Escreva 7, 730 ou 07:30."); return false; }
+        auto *x = findById(s.alarms, v.document);
+        if (x) { x->hour = uint8_t(hour); x->minute = uint8_t(minute); x->label = values[1]; x->days = uint8_t(atoi(values[2].c_str()) & 127); x->enabled = values[3] == "1"; x->at = 0; }
+        v.view = 0;
     } else if (form_ == Form::Settings && values.size() == 4) {
         long brightness = 0, dim = 0, off = 0, offset = 0;
         if (!integer(values[0], 1, 16, brightness) || !integer(values[1], 0, 3600, dim) || !integer(values[2], 0, 7200, off) ||
-            !integer(values[3], -720, 840, offset) || (off && dim && off < dim)) { message("Confira os limites. O tempo para apagar deve ser maior ou igual ao tempo para reduzir brilho."); return; }
+            !integer(values[3], -720, 840, offset) || (off && dim && off < dim)) { if (!quiet) message("Confira os limites. O tempo para apagar deve ser maior ou igual ao tempo para reduzir brilho."); return false; }
         s.preferences.brightness = uint8_t(brightness); s.preferences.dimSeconds = uint16_t(dim); s.preferences.offSeconds = uint16_t(off);
         s.preferences.timezoneMinutes = int16_t(offset); sys_.configure(); v.view = 7;
-    } else return;
+    } else return false;
     v.form = 0; v.editing = false; v.selected = 0; v.draft.clear(); modal_ = Modal::None;
-    sys_.changed(true); render();
+    sys_.changed(true); render(); return true;
 }
 }

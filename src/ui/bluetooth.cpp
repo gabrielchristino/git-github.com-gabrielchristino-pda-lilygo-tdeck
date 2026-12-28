@@ -48,8 +48,7 @@ void Shell::buildRemotePanel() {
         lv_obj_set_user_data(btn, reinterpret_cast<void *>(tabAction | i));
         lv_obj_add_event_cb(btn, remoteClicked, LV_EVENT_CLICKED, this);
         auto *label = lv_label_create(btn); lv_label_set_text(label, tabs[i]); lv_obj_center(label);
-        lv_obj_set_style_bg_color(btn, lv_color_hex(i == remoteTab_ ? style::selected : style::paper), 0);
-        lv_obj_set_style_text_color(btn, lv_color_hex(i == remoteTab_ ? style::onSelected : style::ink), 0);
+        style::chosen(btn, i == remoteTab_);
     }
     remotePanel_ = lv_obj_create(body_); lv_obj_remove_style_all(remotePanel_);
     lv_obj_set_pos(remotePanel_, 0, 51); lv_obj_set_size(remotePanel_, 300, 120);
@@ -149,8 +148,7 @@ void Shell::refreshRemote() {
     if (strcmp(lv_label_get_text(remoteStatus_), text)) lv_label_set_text(remoteStatus_, text);
     for (unsigned i = 0; i < 4; ++i) if (remoteModifiers_[i]) {
         const bool selected = remoteMask_ & modifierBits[i];
-        lv_obj_set_style_bg_color(remoteModifiers_[i], lv_color_hex(selected ? style::selected : style::paper), 0);
-        lv_obj_set_style_text_color(remoteModifiers_[i], lv_color_hex(selected ? style::onSelected : style::ink), 0);
+        style::chosen(remoteModifiers_[i], selected);
     }
     char footer[100];
     if (remoteMask_) snprintf(footer,sizeof(footer),"%s%s%s%s: próxima tecla",
@@ -175,7 +173,7 @@ void Shell::buildRemotePeers() {
         lv_obj_set_pos(obj,x,y); lv_obj_set_size(obj,width,27);
         lv_obj_set_user_data(obj,reinterpret_cast<void *>(action));
         lv_obj_add_event_cb(obj,remoteClicked,LV_EVENT_CLICKED,this);
-        auto *name=lv_label_create(obj); lv_obj_set_width(name,width-8);
+        auto *name=lv_label_create(obj); lv_obj_set_width(name,width-8); lv_obj_set_style_text_align(name,LV_TEXT_ALIGN_CENTER,0);
         lv_label_set_long_mode(name,LV_LABEL_LONG_DOT); lv_label_set_text(name,text.c_str()); lv_obj_center(name);
         lv_group_add_obj(focus_,obj); return obj;
     };

@@ -8,7 +8,8 @@ persistido dos aplicativos: você pode cadastrar e consultar sem sair da convers
 
 ## Usar no aparelho
 
-No launcher, pressione **Shift + $**, digite `assistente` e pressione **Enter**.
+No início, digite `assistente` e pressione **Enter**, ou digite o próprio pedido e
+escolha **Perguntar**.
 Digite no campo inferior e envie com **Enter** ou **Enviar**. A bola rola o
 histórico na vertical e move o cursor na horizontal. **Limpar** ou **Shift + $**
 limpa a conversa, o rascunho e qualquer pedido aguardando confirmação.

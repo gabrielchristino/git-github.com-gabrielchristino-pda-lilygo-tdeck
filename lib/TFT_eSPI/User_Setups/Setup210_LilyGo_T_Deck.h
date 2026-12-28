@@ -44,7 +44,8 @@
 
 
 // #define SPI_FREQUENCY  27000000
-#define SPI_FREQUENCY  40000000
+// #define SPI_FREQUENCY  40000000 // Conservative fallback
+#define SPI_FREQUENCY  80000000
 
 #define SPI_READ_FREQUENCY  20000000
 

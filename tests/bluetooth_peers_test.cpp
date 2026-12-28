@@ -19,6 +19,8 @@ bool whitelistFail=false,allocationFail=false;
 }
 NimBLEServer NimBLEDevice::server;
 NimBLECharacteristic NimBLEHIDDevice::keyboard,NimBLEHIDDevice::mouse;
+NimBLECharacteristic NimBLEService::uart[2]; int NimBLEService::made=0;
+NimBLEService *NimBLEServer::createService(const char *) { static NimBLEService service; return &service; }
 static ble_addr_t addr(uint64_t value,uint8_t type=0) { ble_addr_t a={}; a.type=type; std::memcpy(a.val,&value,6); return a; }
 static ble_gap_conn_desc descriptor(uint16_t handle,ble_addr_t address) {
     ble_gap_conn_desc d={}; d.conn_handle=handle; d.peer_id_addr=address;
@@ -41,6 +43,66 @@ static void keyTo(pda::BluetoothRemote remote,uint16_t handle) {
     assert(bleTest::reports[0].connection==handle && bleTest::reports[0].attribute==1);
     assert(bleTest::reports[0].value[0]==1 && bleTest::reports[0].value[2]==4);
     assert(bleTest::reports[1].connection==handle && bleTest::reports[1].value==std::vector<uint8_t>(8,0));
+}
+static void uartWrite(ble_gap_conn_desc d,const std::string &text) {
+    auto &rx=NimBLEService::uart[0]; rx.value.assign(text.begin(),text.end()); rx.callbacks->onWrite(&rx,&d);
+}
+static void uartSubscribe(ble_gap_conn_desc d) { auto &tx=NimBLEService::uart[1]; tx.callbacks->onSubscribe(&tx,&d,1); }
+static std::string received() { char data[70000]; return std::string(data,pda::hal::phoneReceive(data,sizeof(data))); }
+static void wait(unsigned ms) { for(unsigned i=0;i<ms;i+=300) poll(); }
+static void phoneTests(pda::BluetoothRemote remote) {
+    using namespace pda::hal;
+    auto &server=NimBLEDevice::server; auto &adv=*server.getAdvertising();
+    const auto pc=descriptor(10,addr(0x112233445566ULL));
+    auto app=descriptor(60,addr(0x5a5a5a5a5a5aULL,1)),other=descriptor(61,addr(0x5b5b5b5b5b5bULL,1));
+    app.sec_state.encrypted=app.sec_state.bonded=other.sec_state.encrypted=other.sec_state.bonded=false;
+    disconnect(pc); remote.enable(false); wait(600); assert(!adv.advertising);
+    // Off: nobody gets in and the UART is silent.
+    connect(app,false,false); assert(server.lastDisconnectHandle==60); uartWrite(app,"x"); assert(received().empty()); disconnect(app);
+    phoneLinkEnable(true); poll(); assert(adv.advertising && !adv.filtered && adv.minInterval==0);
+    wait(31000); assert(adv.advertising && adv.minInterval==1400);
+    // The phone connects: no pairing is requested, and the bytes arrive in order.
+    bleTest::events.clear(); int drops=server.disconnects; uint32_t session=phoneSession();
+    connect(app,false,false); assert(phoneSession()!=session && server.disconnects==drops);
+    assert(std::find(bleTest::events.begin(),bleTest::events.end(),"security")==bleTest::events.end());
+    poll(); assert(!adv.advertising && !phoneConnected()); uartSubscribe(app); assert(phoneConnected());
+    uartWrite(app,"abc"); uartWrite(app,"def\n"); assert(received()=="abcdef\n");
+    connect(other,false,false); assert(server.lastDisconnectHandle==61); disconnect(other); assert(phoneConnected());
+    bleTest::reports.clear(); const std::string text(300,'z'); assert(phoneSend(text.data(),text.size())==300);
+    assert(bleTest::reports.size()==3 && bleTest::reports[0].connection==60 && bleTest::reports[0].attribute==51 && bleTest::reports[0].value.size()==128);
+    bleTest::allocationFail=true; assert(phoneSend("a",1)==0); bleTest::allocationFail=false;
+    // Dropped when it does not prove itself; kept when it does.
+    drops=server.disconnects; wait(15000); assert(server.disconnects>drops && server.lastDisconnectHandle==60); disconnect(app); assert(!phoneConnected());
+    poll(); assert(adv.advertising && adv.minInterval==0);
+    connect(app,false,false); uartSubscribe(app); phoneAccept(); drops=server.disconnects; wait(20000); assert(server.disconnects==drops && phoneConnected());
+    // Flow control and overflow.
+    bleTest::reports.clear(); const std::string block(500,'q'); for(int i=0;i<60;++i) uartWrite(app,block);
+    poll(); assert(bleTest::reports.size()==1 && bleTest::reports[0].value[0]==0x13); poll(); assert(bleTest::reports.size()==1);
+    assert(received().size()==30000); poll(); assert(bleTest::reports.size()==2 && bleTest::reports[1].value[0]==0x11);
+    for(int i=0;i<110;++i) uartWrite(app,block);
+    drops=server.disconnects; poll(); assert(server.disconnects==drops+1); disconnect(app); assert(received().empty());
+    // A paired computer returning while the PDA waits stays connected, without receiving keys.
+    connect(pc); poll(); assert(!remote.connected()); bleTest::reports.clear(); remote.key(4,0); assert(bleTest::reports.empty() && adv.advertising);
+    remote.enable(true); poll(); assert(remote.connected()); keyTo(remote,10); assert(adv.advertising && !adv.filtered);
+    // The keyboard and the phone link at the same time.
+    connect(app,false,false); uartSubscribe(app); phoneAccept(); poll(); keyTo(remote,10); assert(adv.filtered);
+    uartWrite(pc,"no"); assert(received().empty()); disconnect(app);
+    // During a pairing, the app is recognized by its use of the UART.
+    assert(remote.pairNew()); poll(); bleTest::events.clear(); connect(app,false,false); uartSubscribe(app); wait(3000);
+    assert(phoneConnected() && std::find(bleTest::events.begin(),bleTest::events.end(),"security")==bleTest::events.end()); disconnect(app); poll();
+    // And a keyboard host still is asked to pair.
+    connect(other,false,false); assert(std::find(bleTest::events.begin(),bleTest::events.end(),"security")==bleTest::events.end()); wait(2100);
+    assert(std::find(bleTest::events.begin(),bleTest::events.end(),"security")!=bleTest::events.end()); disconnect(other); poll();
+    // The app on a phone that is also a paired keyboard host shares its connection.
+    uartSubscribe(pc); uartWrite(pc,"oi"); assert(phoneConnected() && received()=="oi");
+    drops=server.disconnects; wait(16000); assert(server.disconnects==drops && !phoneConnected());
+    // It greets again later: Android left the subscription on, so there is no new notice of it.
+    uartWrite(pc,"volta"); assert(phoneConnected() && received()=="volta"); bleTest::reports.clear(); assert(phoneSend("r",1)==1 && bleTest::reports.size()==1 && bleTest::reports[0].connection==10);
+    phoneDrop(); assert(!phoneConnected()); uartSubscribe(pc); assert(!phoneConnected()); // Restored with the pairing: no app yet.
+    disconnect(pc); connect(pc); uartWrite(pc,"novo"); assert(received()=="novo" && !phoneConnected()); uartSubscribe(pc); assert(phoneConnected());
+    phoneLinkEnable(false); assert(server.disconnects==drops && !phoneConnected());
+    uartWrite(pc,"x"); assert(received().empty());
+    puts("BLE phone link: visibility, isolation, proof timeout, flow control, overflow, pairing and shared connection OK");
 }
 int main() {
     const auto pc=descriptor(10,addr(0x112233445566ULL));
@@ -138,4 +200,5 @@ int main() {
     // No use of NimBLE's broadcast notification API is allowed.
     assert(NimBLEHIDDevice::keyboard.reports.empty() && NimBLEHIDDevice::mouse.reports.empty());
     puts("BLE multi-host: preserved links, isolated HID routing/subscriptions, pairing/forget/timeout, late callbacks, allocation and filter failures OK");
+    phoneTests(remote);
 }

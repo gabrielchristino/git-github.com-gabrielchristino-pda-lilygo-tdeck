@@ -1,7 +1,7 @@
 # Auditoria dos caracteres dos jogos — 02/11/2026
 
 Resultado do renderer nativo, com as mesmas fontes e LVGL do firmware:
-**254 combinações de fonte/caractere, 25.554 verificações e 4.909 labels**.
+**289 combinações de fonte/caractere, 24.653 verificações e 4.642 labels**.
 Nenhum glifo ausente ou cortado nas legendas das peças/casas testadas após as
 correções. Compilação do firmware concluída; revisão ainda não instalada.
 

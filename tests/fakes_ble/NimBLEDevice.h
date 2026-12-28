@@ -62,6 +62,9 @@ public:
     ble_addr_t destination={};
     int starts=0;
     void addServiceUUID(int) {}
+    int minInterval=0,maxInterval=0;
+    void setMinInterval(int value) { minInterval=value; }
+    void setMaxInterval(int value) { maxInterval=value; }
     void setAppearance(int) {}
     void setScanResponse(bool) {}
     void setAdvertisementType(int value) { mode=value; }
@@ -73,9 +76,11 @@ public:
         bleTest::events.push_back(filtered?"start-filtered":"start-open"); return true;
     }
 };
+class NimBLEService;
 class NimBLEServer {
     NimBLEAdvertising advertising_;
 public:
+    NimBLEService *createService(const char *);
     NimBLEServerCallbacks *callbacks=nullptr;
     int disconnects=0;
     uint8_t lastDisconnectReason=0;

@@ -13,7 +13,8 @@ implementa os aplicativos pessoais e persistência na flash interna.
 | Notas | Lista, busca, título, texto UTF-8 e salvamento automático |
 | Contatos | Nome, telefone, email, observações, busca e exclusão |
 | Desenho | Arquivos, cursor pela bola, caneta, borracha, limpar e touch |
-| Relógio | Ajuste automático por GPS ou manual, fuso fixo, cronômetro e temporizador |
+| Relógio | Ajuste automático por GPS, celular ou manual, alarmes por dia da semana, cronômetro e temporizador |
+| Celular | Notas, contatos, agenda e alarmes iguais no celular e no relógio Tempus; avisos com resposta, chamadas, música e clima |
 | Calculadora | + - * /, parênteses, sinais e decimais |
 | Planilha | A1:Z100, até 512 células preenchidas por arquivo e fórmulas |
 | Ajustes | Brilho, tela por inatividade, som, salvamento e exportação para SD |
@@ -24,19 +25,19 @@ implementa os aplicativos pessoais e persistência na flash interna.
 
 ![Launcher](docs/previews/home.png)
 
-A interface mantém o estilo Essencial: listas com nomes e ícones leves dos
-aplicativos, cinco itens completos no início, cabeçalho compacto e o mesmo
-tratamento de botões e foco por teclado/bola em todos os aplicativos. Os ícones
-usam a fonte já incluída; não exigem imagens ou novas bibliotecas.
-O visual segue o protótipo Essencial: cabeçalho claro com hora local e porcentagem da bateria, fundo
-neutro, separadores finos e seleção verde preenchida, sem animação de foco.
+O início mostra todos os aplicativos em uma tela, com ícones coloridos, relógio
+grande e o próximo compromisso. Basta digitar: a busca procura aplicativos,
+contatos, compromissos e notas, resolve contas e oferece anotar ou perguntar ao
+Assistente. Cada aplicativo tem sua cor na barra superior, com seta de voltar.
 
-[Guia de uso](docs/GUIA.md) · [Persistência](docs/PERSISTENCIA.md) ·
+![Busca](docs/previews/home-search.png) ![Contatos](docs/previews/contacts.png)
+
+[Guia de uso](docs/GUIA.md) · [Ecossistema com celular e relógio](docs/ECOSSISTEMA.md) · [Persistência](docs/PERSISTENCIA.md) ·
 [Validação](VALIDACAO.md) · [Arquitetura](docs/ARQUITETURA.md)
 
 [Uso de memória](docs/MEMORIA.md) e [partições sem OTA](docs/PARTICOES.md):
 16 MB de flash, aproximadamente 8 MiB de PSRAM e 12,5 MiB reservados ao firmware.
-O aplicativo atual usa 5.448.977 bytes (41,6% dessa partição).
+O aplicativo atual usa 5.573.997 bytes (42,5% dessa partição).
 
 [Assistente offline](docs/CHAT.md): incluído no firmware padrão `tdeck`, com
 consultas, cadastros e alterações pelos serviços locais do PDA.
@@ -61,16 +62,16 @@ retomada das partidas após reiniciar o aparelho.
 
 ## Teclado e bola
 
-- No início e nas listas, Shift+$ entra na busca. Backspace apaga a busca.
-- Rolar a bola seleciona; clique ou Enter abre. Segurar a bola volta ao início.
+- No início e nas listas, digite para buscar. Backspace apaga a busca.
+- Rolar a bola seleciona; clique ou Enter abre. Segurar a bola volta um nível:
+  fecha o diálogo, sai do documento e, por fim, chega ao início. Backspace fora de
+  um campo e a seta da barra fazem o mesmo.
 - Em um campo, o teclado insere texto e a bola move o cursor. Clique encerra a
   edição para permitir escolher campos e botões. Enter insere linha em notas.
 - Em calendário, planilha e desenho, `m` alterna entre conteúdo e menu de botões.
-- `w/a/s/d` move cima/esquerda/baixo/direita em todos os apps, menus e diálogos.
-  Enter abre o campo para escrever; durante a edição, WASD e `m` são texto normal.
-  **Shift+$** alterna entre digitação e movimento do cursor por WASD. Nesse modo,
-  Enter sai do campo para navegar nos botões. No início e nas listas, **Shift+$**
-  alterna busca/digitação com navegação; permite buscar nomes começando por WASD.
+- **Shift+$** troca entre escrever e mover com `w/a/s/d` no início, nas listas e nos
+  campos. Nos campos, WASD move o cursor e Enter encerra a edição.
+- Em menus, diálogos, calendário, planilha e desenho, WASD move diretamente.
 - O botão **Símbolos** insere operadores, números e acentos por WASD, bola ou touch.
 - A composição `_ -` sem espaço (`_-`) produz `=`; ela pode ser desligada em Ajustes.
 
@@ -197,6 +198,7 @@ independentes por interrupção e polling; veja o [diagnóstico da esquerda](doc
 O firmware também aceita
 `PDA KEY N` e `PDA MOVE X Y` para exercitar as mesmas rotas de entrada via USB,
 sem depender de touch automatizado. Esses comandos são locais à conexão USB.
+`PDA PHONE` mostra a ligação com o celular e confere a cifra.
 O mesmo console aceita `bt-peers`, `bt-log`, `bt-manage` e
 `bt-select --peer IDENTIDADE` para o gerenciador Bluetooth.
 

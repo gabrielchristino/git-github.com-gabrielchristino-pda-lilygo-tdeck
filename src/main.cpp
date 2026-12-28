@@ -6,6 +6,7 @@
 #include "hal/audio.h"
 #include "hal/gps.h"
 #include "hal/bluetooth.h"
+#include "hal/phone.h"
 #include "hal/memory_probe.h"
 #ifdef PDA_CHAT
 #include "hal/chat_model.h"
@@ -16,6 +17,7 @@
 #include "pda/map.h"
 static pda::System systemState;
 static pda::Shell shell;
+static pda::Companion companion;
 static bool ready = false;
 static void dispatch(const pda::InputEvent &event) {
     if (!pda::hal::wakeScreen()) shell.handle(event);
@@ -84,6 +86,13 @@ static void serialService() {
                 else Serial.println("AUDIO TEST MUTED");
                 Serial.flush();Serial.println();Serial.flush();
             }
+            else if (line == "PDA DISPLAY") {
+                // Full-screen redraw time: drawing plus transfer to the panel.
+                constexpr unsigned frames=20; const uint32_t started=micros(),sent=pda::hal::displayFlushMicros();
+                for(unsigned i=0;i<frames;++i) { lv_obj_invalidate(lv_scr_act()); lv_refr_now(nullptr); }
+                Serial.printf("DISPLAY FRAME_US=%lu FLUSH_US=%lu\n",(unsigned long)((micros()-started)/frames),
+                    (unsigned long)((pda::hal::displayFlushMicros()-sent)/frames));
+            }
             else if (line == "PDA MEM") pda::hal::memoryReport();
             else if (line == "PDA MEM RESET") {
                 pda::hal::memoryResetWindow(); Serial.println("MEM RESET OK");
@@ -115,6 +124,7 @@ static void serialService() {
             } else if(line.startsWith("PDA BT SELECT ")) {
                 Serial.println(pda::hal::bluetoothRemote().selectPeer(line.c_str()+14)?"BT SELECT OK":"BT SELECT ERROR");
             }
+            else if (line == "PDA PHONE") pda::hal::phoneReport();
             else if (line == "PDA GPS") pda::hal::gpsReport();
             else if (line == "PDA MAP") {
                 Serial.printf("MAP VECTOR FEATURES=%u POINTS=%u GPS_FIX=%d GPS_INSIDE=%d\n",
@@ -140,7 +150,7 @@ static void serialService() {
             }
             else if (line == "PDA SAVE") Serial.println(systemState.save() ? "PDA SAVED" : systemState.store.error().c_str());
             else if (line == "PDA HOME") {
-                pda::hal::activity(); shell.handle({pda::Action::Home,0,0,0}); shell.tick(); Serial.println("PDA HOME OK");
+                pda::hal::activity(); shell.home(); shell.tick(); Serial.println("PDA HOME OK");
             }
             else if (line.startsWith("PDA TIME ")) {
                 const int64_t epoch = strtoll(line.c_str() + 9, nullptr, 10);
@@ -178,16 +188,21 @@ void setup() {
 #ifdef PDA_CHAT
         shell.setChatClassifier(pda::hal::chatClassify);
 #endif
+        companion.begin(systemState);
+        shell.setPhone(companion, pda::hal::phoneControl());
         shell.begin(pda::hal::touchAvailable(), systemState);
         shell.setBatteryStats(pda::hal::readBattery());
+        pda::hal::phoneBegin(companion);
         Serial.printf("PDA: PSRAM=%u free=%u storage=%s\n", ESP.getPsramSize(), ESP.getFreePsram(), systemState.store.description());
         pda::hal::memoryResetWindow();
     } else Serial.println("PDA: inicializacao interrompida");
 }
 void loop() {
+    static int battery = -1;
     if (ready) {
         pda::hal::memoryProbeTick();
         pda::hal::bluetoothPoll();
+        pda::hal::phonePoll(battery);
         pda::hal::gpsPoll();
         systemState.tick(millis());
         static bool gpsClockChecked = false;
@@ -208,7 +223,7 @@ void loop() {
         static uint32_t lastBattery = 0;
         if (uint32_t(millis() - lastBattery) >= 10000) {
             lastBattery = millis();
-            shell.setBatteryStats(pda::hal::readBattery());
+            const auto stats = pda::hal::readBattery(); shell.setBatteryStats(stats); battery = stats.percent;
         }
         static uint32_t lastDiagnostics = 0;
         if (uint32_t(millis() - lastDiagnostics) >= 200) {

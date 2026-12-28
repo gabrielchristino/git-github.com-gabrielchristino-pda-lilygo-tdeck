@@ -21,11 +21,34 @@ uint64_t targetId=0, pendingBond=0;
 constexpr size_t maxLinks=3;
 struct Link {
     uint16_t handle=0xffff;
+    uint32_t securityAt=0; // Pairing request held back: it may be the phone link.
     uint64_t id=0;
     bool authenticated=false, candidate=false, revoked=false;
     uint8_t subscriptions=0;
 };
 Link links[maxLinks];
+// The phone's app writes to the UART service. It may arrive on its own
+// connection or on the one of a paired keyboard host (shared).
+struct PhoneLink {
+    uint16_t handle=0xffff;
+    uint32_t since=0;
+    bool subscribed=false, accepted=false, shared=false;
+};
+PhoneLink phone;
+// Connections that listen to the UART. A host is told apart from its app only
+// here: when the app returns over the keyboard's connection, the subscription
+// is still on and Android's request changes nothing, so it is not announced.
+uint16_t phoneListeners[maxLinks+1]={0xffff,0xffff,0xffff,0xffff};
+static_assert(maxLinks==3,"phoneListeners");
+std::atomic<bool> phoneWanted{false}, phoneOverflow{false}, phonePaused{false};
+std::atomic<uint32_t> phoneCount{0};
+uint32_t phoneFastUntil=0;
+bool phoneSlow=false;
+constexpr size_t phoneCapacity=48*1024, phoneHigh=24*1024, phoneLow=8*1024;
+constexpr uint32_t phoneAnswerMs=15000, securityDelayMs=1500, phoneFastMs=30000;
+char *phoneBuffer=nullptr;
+size_t phoneHead=0, phoneSize=0;
+NimBLECharacteristic *phoneOut=nullptr;
 ::Preferences peerSettings;
 bool settingsReady=false;
 uint32_t pairingAt=0, lastAdvertise=0;
@@ -123,6 +146,35 @@ uint8_t reportMap[] = {
     0x05,0x01, 0x09,0x30, 0x09,0x31, 0x09,0x38,
     0x15,0x81, 0x25,0x7F, 0x75,0x08, 0x95,0x03, 0x81,0x06, 0xC0,0xC0
 };
+PhoneLink phoneNow() { portENTER_CRITICAL(&peerMux); const auto copy=phone; portEXIT_CRITICAL(&peerMux); return copy; }
+void phoneClosed(uint16_t handle) { // Inside peerMux.
+    if(phone.handle!=handle) return;
+    phone=PhoneLink(); phoneHead=phoneSize=0; ++phoneCount;
+}
+void phoneListens(uint16_t handle,bool on) { // Inside peerMux.
+    for(auto &h:phoneListeners) if(h==handle) h=0xffff;
+    if(on) for(auto &h:phoneListeners) if(h==0xffff) { h=handle; break; }
+    if(phone.handle==handle) phone.subscribed=on;
+}
+// Ties the UART to the connection that uses it. Returns false when it may not.
+// A paired host needs to write: its subscription may only be a restored one.
+bool phoneClaims(uint16_t handle,bool writing) {
+    bool mine=false;
+    portENTER_CRITICAL(&peerMux);
+    if(phone.handle==handle) mine=true;
+    else if(phoneWanted && phone.handle==0xffff) {
+        for(auto &link:links) if(link.handle==handle) {
+            if(!writing && !link.candidate) break;
+            phone.handle=handle; phone.since=millis(); mine=true; ++phoneCount;
+            for(const auto h:phoneListeners) if(h==handle) phone.subscribed=true;
+            if(link.candidate && !link.authenticated) link=Link(); // Not a keyboard host after all.
+            else phone.shared=true;
+            break;
+        }
+    }
+    portEXIT_CRITICAL(&peerMux);
+    return mine;
+}
 bool ready() { return active && !pairing && linkFor(target()).authenticated; }
 class ServerCallbacks : public NimBLEServerCallbacks {
     void onConnect(NimBLEServer *s, ble_gap_conn_desc *desc) override {
@@ -130,19 +182,30 @@ class ServerCallbacks : public NimBLEServerCallbacks {
         const auto id=identity(address);
         const bool bonded=NimBLEDevice::isBonded(address);
         trace(1,desc->conn_handle,int(bool(active))|int(bool(pairing))<<2|int(bonded)<<3,id);
-        if (!active || (!bonded && (!pairing || NimBLEDevice::getNumBonds()>=int(maxLinks)))) {
+        const bool phoneFree=phoneWanted && phoneNow().handle==0xffff;
+        const bool canPair=active && pairing && NimBLEDevice::getNumBonds()<int(maxLinks);
+        if(!bonded && !canPair && phoneFree) {
+            portENTER_CRITICAL(&peerMux);
+            phone=PhoneLink(); phone.handle=desc->conn_handle; phone.since=millis(); phoneHead=phoneSize=0; ++phoneCount;
+            portEXIT_CRITICAL(&peerMux);
+            advertiseAgain=true; return;
+        }
+        // Paired hosts reconnect by themselves whenever the PDA is visible;
+        // refusing them would only make them try again without end.
+        if (bonded ? !active && !phoneWanted : !canPair) {
             s->disconnect(desc->conn_handle); return;
         }
         bool stored=false;
         portENTER_CRITICAL(&peerMux);
         for(auto &link:links) if(link.handle==0xffff) {
             link.handle=desc->conn_handle; link.id=id; link.candidate=!bonded;
+            if(!bonded && phoneFree) link.securityAt=(millis()+securityDelayMs)|1;
             stored=true; break;
         }
         portEXIT_CRITICAL(&peerMux);
         if(!stored) { s->disconnect(desc->conn_handle); return; }
         advertiseAgain=true;
-        NimBLEDevice::startSecurity(desc->conn_handle);
+        if(bonded || !phoneFree) NimBLEDevice::startSecurity(desc->conn_handle);
     }
     void onDisconnect(NimBLEServer *, ble_gap_conn_desc *desc) override {
         trace(3,desc->conn_handle,0,identity(NimBLEAddress(desc->peer_id_addr)));
@@ -152,6 +215,7 @@ class ServerCallbacks : public NimBLEServerCallbacks {
             if(pendingBond==link.id) pendingBond=0;
             link=Link(); break;
         }
+        phoneListens(desc->conn_handle,false); phoneClosed(desc->conn_handle);
         portEXIT_CRITICAL(&peerMux);
         advertiseAgain = true;
     }
@@ -185,6 +249,24 @@ class ReportCallbacks : public NimBLECharacteristicCallbacks {
         portEXIT_CRITICAL(&peerMux);
     }
 } reportCallbacks;
+class PhoneCallbacks : public NimBLECharacteristicCallbacks {
+    void onWrite(NimBLECharacteristic *characteristic, ble_gap_conn_desc *desc) override {
+        if(!phoneClaims(desc->conn_handle,true)) return;
+        const std::string data=characteristic->getValue();
+        portENTER_CRITICAL(&peerMux);
+        if(phone.handle==desc->conn_handle && phoneBuffer) {
+            if(phoneSize+data.size()>phoneCapacity) phoneOverflow=true;
+            else for(const char c:data) phoneBuffer[(phoneHead+phoneSize++)%phoneCapacity]=c;
+        }
+        portEXIT_CRITICAL(&peerMux);
+    }
+    void onSubscribe(NimBLECharacteristic *, ble_gap_conn_desc *desc, uint16_t value) override {
+        if(value&1) phoneClaims(desc->conn_handle,false);
+        portENTER_CRITICAL(&peerMux);
+        phoneListens(desc->conn_handle,value&1);
+        portEXIT_CRITICAL(&peerMux);
+    }
+} phoneCallbacks;
 void sendReport(NimBLECharacteristic *characteristic,const uint8_t *data,size_t size) {
     if(!ready()) return;
     const auto link=linkFor(target());
@@ -266,38 +348,48 @@ bool forgetPeer(const std::string &key) {
     changeDestination(selected,!selected);
     return saved;
 }
+// The keyboard comes first: its attribute numbers stay the ones paired hosts know.
+void setup() {
+    if(server) return;
+    NimBLEDevice::init("T-Deck PDA");
+    ble_hs_cfg.store_status_cb=preserveBonds;
+    NimBLEDevice::setCustomGapHandler(traceGap);
+    NimBLEDevice::setSecurityAuth(true, false, true);
+    NimBLEDevice::setSecurityIOCap(BLE_HS_IO_NO_INPUT_OUTPUT);
+    server = NimBLEDevice::createServer(); server->setCallbacks(&serverCallbacks, false);
+    server->advertiseOnDisconnect(false);
+    hid = new NimBLEHIDDevice(server);
+    keyboard = hid->inputReport(1); hid->outputReport(1);
+    mouse = hid->inputReport(2);
+    keyboard->setCallbacks(&reportCallbacks); mouse->setCallbacks(&reportCallbacks);
+    hid->manufacturer()->setValue("T-Deck PDA");
+    hid->pnp(0x02, 0, 0, 0x0100);
+    hid->hidInfo(0, 1); hid->reportMap(reportMap, sizeof(reportMap));
+    hid->startServices();
+    auto *uart=server->createService("6e400001-b5a3-f393-e0a9-e50e24dcca9e");
+    uart->createCharacteristic("6e400002-b5a3-f393-e0a9-e50e24dcca9e",NIMBLE_PROPERTY::WRITE|NIMBLE_PROPERTY::WRITE_NR,512)->setCallbacks(&phoneCallbacks);
+    phoneOut=uart->createCharacteristic("6e400003-b5a3-f393-e0a9-e50e24dcca9e",NIMBLE_PROPERTY::NOTIFY,512);
+    phoneOut->setCallbacks(&phoneCallbacks);
+    uart->start();
+    auto *advertising = server->getAdvertising();
+    advertising->setAppearance(HID_KEYBOARD);
+    advertising->addServiceUUID(hid->hidService()->getUUID());
+    advertising->addServiceUUID(uart->getUUID());
+    advertising->setScanResponse(true);
+    settingsReady=peerSettings.begin("pda-bt",false);
+}
 void enable(bool on) {
     if (!on) {
         releaseReports();
         active = false; dragging = false;
         if (server) {
             server->getAdvertising()->stop();
+            advertiseAgain=phoneWanted.load();
         }
         return;
     }
     active = true; dragging = false;
-    if (!server) {
-        NimBLEDevice::init("T-Deck PDA");
-        ble_hs_cfg.store_status_cb=preserveBonds;
-        NimBLEDevice::setCustomGapHandler(traceGap);
-        NimBLEDevice::setSecurityAuth(true, false, true);
-        NimBLEDevice::setSecurityIOCap(BLE_HS_IO_NO_INPUT_OUTPUT);
-        server = NimBLEDevice::createServer(); server->setCallbacks(&serverCallbacks, false);
-        server->advertiseOnDisconnect(false);
-        hid = new NimBLEHIDDevice(server);
-        keyboard = hid->inputReport(1); hid->outputReport(1);
-        mouse = hid->inputReport(2);
-        keyboard->setCallbacks(&reportCallbacks); mouse->setCallbacks(&reportCallbacks);
-        hid->manufacturer()->setValue("T-Deck PDA");
-        hid->pnp(0x02, 0, 0, 0x0100);
-        hid->hidInfo(0, 1); hid->reportMap(reportMap, sizeof(reportMap));
-        hid->startServices();
-        auto *advertising = server->getAdvertising();
-        advertising->setAppearance(HID_KEYBOARD);
-        advertising->addServiceUUID(hid->hidService()->getUUID());
-        advertising->setScanResponse(true);
-        settingsReady=peerSettings.begin("pda-bt",false);
-    }
+    setup();
     const uint64_t selected=settingsReady && peerSettings.isKey("target")?findPeer(peerSettings.getString("target","").c_str()):0;
     const auto next=selected?selected:firstPeer();
     if(next && !selected) remember(next);
@@ -343,6 +435,26 @@ void command(RemoteCommand cmd) {
     }
 }
 }
+static void phonePoll() {
+    // A held back pairing goes on when the connection did not use the UART.
+    uint16_t secure[maxLinks]; size_t count=0;
+    portENTER_CRITICAL(&peerMux);
+    for(auto &link:links) if(link.handle!=0xffff && link.securityAt && int32_t(millis()-link.securityAt)>=0) { link.securityAt=0; secure[count++]=link.handle; }
+    portEXIT_CRITICAL(&peerMux);
+    for(size_t i=0;i<count;++i) NimBLEDevice::startSecurity(secure[i]);
+    const auto now=phoneNow();
+    if(now.handle==0xffff) {
+        phonePaused=false; phoneOverflow=false;
+        if(phoneWanted && !active && !phoneSlow && int32_t(millis()-phoneFastUntil)>=0) advertiseAgain=true;
+        return;
+    }
+    phoneFastUntil=millis()+phoneFastMs;
+    // Bangle.js flow control: XOFF and XON between the lines.
+    portENTER_CRITICAL(&peerMux); const size_t waiting=phoneSize; portEXIT_CRITICAL(&peerMux);
+    if(!phonePaused && waiting>=phoneHigh) phonePaused=phoneSend("\x13",1)==1;
+    else if(phonePaused && waiting<=phoneLow && phoneSend("\x11",1)==1) phonePaused=false;
+    if(phoneOverflow.exchange(false) || (!now.accepted && uint32_t(millis()-now.since)>=phoneAnswerMs)) phoneDrop();
+}
 BluetoothRemote bluetoothRemote() {
     BluetoothRemote result; result.enable = enable; result.status = status;
     result.input = input; result.command = command;
@@ -351,9 +463,53 @@ BluetoothRemote bluetoothRemote() {
     result.renamePeer=renamePeer; result.forgetPeer=forgetPeer;
     return result;
 }
+void phoneLinkEnable(bool on) {
+    if(on==phoneWanted) return;
+    if(on) {
+        if(!phoneBuffer) phoneBuffer=static_cast<char *>(malloc(phoneCapacity));
+        if(!phoneBuffer) return;
+        phoneWanted=true; phoneFastUntil=millis()+phoneFastMs; setup();
+    } else { phoneDrop(); phoneWanted=false; }
+    server->getAdvertising()->stop(); advertiseAgain=true;
+}
+bool phoneConnected() { const auto now=phoneNow(); return now.handle!=0xffff && now.subscribed; }
+uint32_t phoneSession() { return phoneCount; }
+void phoneAccept() { portENTER_CRITICAL(&peerMux); phone.accepted=true; portEXIT_CRITICAL(&peerMux); }
+void phoneDrop() {
+    const auto now=phoneNow(); if(now.handle==0xffff) return;
+    if(!now.shared) { server->disconnect(now.handle); return; }
+    // The keyboard goes on over this connection; the phone's app may greet again.
+    portENTER_CRITICAL(&peerMux); phoneClosed(now.handle); portEXIT_CRITICAL(&peerMux);
+}
+size_t phoneSend(const char *data,size_t size) {
+    const auto now=phoneNow(); if(now.handle==0xffff || !now.subscribed) return 0;
+    const int room=int(ble_att_mtu(now.handle))-3;
+    const size_t chunk=size_t(room<20?20:room>244?244:room); size_t sent=0;
+    while(sent<size) {
+        const size_t part=size-sent<chunk?size-sent:chunk;
+        auto *buffer=ble_hs_mbuf_from_flat(data+sent,part);
+        if(!buffer || ble_gattc_notify_custom(now.handle,phoneOut->getHandle(),buffer)) break;
+        sent+=part;
+    }
+    return sent;
+}
+size_t phoneReceive(char *data,size_t size) {
+    size_t count=0;
+    // Short sections: the radio's interrupts wait while this lock is held.
+    while(count<size) {
+        size_t part=0;
+        portENTER_CRITICAL(&peerMux);
+        while(part<256 && count+part<size && phoneSize) { data[count+part++]=phoneBuffer[phoneHead]; phoneHead=(phoneHead+1)%phoneCapacity; --phoneSize; }
+        portEXIT_CRITICAL(&peerMux);
+        if(!part) break;
+        count+=part;
+    }
+    return count;
+}
 void bluetoothPoll() {
     if(resetDrag.exchange(false)) dragging=false;
-    if(!active) return;
+    if(!server || (!active && !phoneWanted)) return;
+    phonePoll();
     uint64_t pending=0;
     portENTER_CRITICAL(&peerMux); pending=pendingBond; portEXIT_CRITICAL(&peerMux);
     if(pairing && pending && linkFor(pending).authenticated && NimBLEDevice::isBonded(addressOf(pending))) {
@@ -364,7 +520,7 @@ void bluetoothPoll() {
         setTarget(pending); targetName=peerName(pending); pairing=false; advertiseAgain=true;
         if(!remember(pending)) advertiseError="Destino salvo apenas nesta sessão";
     }
-    if(pairing && uint32_t(millis()-pairingAt)>=120000) {
+    if(active && pairing && uint32_t(millis()-pairingAt)>=120000) {
         uint16_t expired[maxLinks]; size_t count=0;
         portENTER_CRITICAL(&peerMux);
         for(auto &link:links) if(link.handle!=0xffff && link.candidate) {
@@ -380,10 +536,14 @@ void bluetoothPoll() {
     if(advertiseAgain && uint32_t(millis()-lastAdvertise)>=250) {
         advertiseAgain=false; lastAdvertise=millis();
         auto *advertising=server->getAdvertising(); advertising->stop();
-        if(linkCount()>=maxLinks) return;
+        const bool phoneNeeded=phoneWanted && phoneNow().handle==0xffff;
+        if(linkCount()>=maxLinks ? !phoneNeeded : !active && !phoneNeeded) return;
+        // Waiting only for the phone, less often after a while to save battery.
+        phoneSlow=phoneNeeded && !active && int32_t(millis()-phoneFastUntil)>=0;
+        advertising->setMinInterval(phoneSlow?1400:0); advertising->setMaxInterval(phoneSlow?1600:0);
         bool configured=true;
         advertising->setAdvertisementType(BLE_GAP_CONN_MODE_UND);
-        if(pairing) {
+        if((active && pairing) || phoneNeeded) {
             advertising->setScanFilter(false,false);
         }
         else {

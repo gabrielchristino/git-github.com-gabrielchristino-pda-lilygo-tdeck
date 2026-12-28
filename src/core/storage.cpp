@@ -64,6 +64,8 @@ bool validate(const State &s) {
         if (!id(x.id) || !validCivil(fromUtc(x.start, 0)) ||
             (x.end && (x.end < x.start || !validCivil(fromUtc(x.end, 0)))) ||
             x.reminderMinutes < -1 || x.reminderMinutes > 10080) return false;
+    for (const auto &x : s.alarms) if (!id(x.id) || x.hour > 23 || x.minute > 59 || x.days > 127) return false;
+    for (const auto &x : s.sync.links) if (!x.id || x.id >= s.nextId || !strchr("ncea", x.kind) || !x.kind || x.uid.empty()) return false;
     for (const auto &x : s.sheets) {
         if (!id(x.id)) return false;
         std::set<int> positions;
@@ -116,6 +118,14 @@ void writeState(Writer &w, const State &s) {
         w.u32(g.seed); w.u32(g.score); w.u32(g.best); w.u32(g.moves);
         w.text(g.board, 512); w.text(g.marks, 512); w.text(g.undoBoard, 512); w.text(g.undoMarks, 512);
         w.u32(g.undoSeed); w.u32(g.undoScore); w.u32(g.undoMoves); w.u8(g.undoCursor); w.u8(g.undoStatus);
+    }
+    w.count(s.alarms.size(), limits::alarms);
+    for (const auto &x : s.alarms) {
+        w.u32(x.id); w.text(x.label, 256); w.u8(x.hour); w.u8(x.minute); w.u8(x.days); w.u8(x.enabled); w.u64(uint64_t(x.at));
+    }
+    w.text(s.sync.library, 64); w.u8(s.sync.sound); w.count(s.sync.links.size(), limits::links);
+    for (const auto &x : s.sync.links) {
+        w.u8(uint8_t(x.kind)); w.u32(x.id); w.u32(x.print); w.text(x.uid, 64); w.text(x.token, 64); w.u8(x.locked);
     }
 }
 bool readState(Reader &r, State &s, uint32_t schema) {
@@ -175,6 +185,18 @@ bool readState(Reader &r, State &s, uint32_t schema) {
             if(i==9 && g.board.size()==99 && g.undoBoard.empty() && g.undoSeed==1) g.undoSeed=0;
         }
     }
+    if (schema >= 5) {
+        count = r.count(limits::alarms);
+        for (size_t i = 0; i < count && r.ok; ++i) {
+            Alarm x; x.id = r.u32(); x.label = r.text(256); x.hour = r.u8(); x.minute = r.u8(); x.days = r.u8();
+            x.enabled = r.boolean(); x.at = int64_t(r.u64()); s.alarms.push_back(std::move(x));
+        }
+        s.sync.library = r.text(64); s.sync.sound = r.boolean(); count = r.count(limits::links);
+        for (size_t i = 0; i < count && r.ok; ++i) {
+            SyncLink x; x.kind = char(r.u8()); x.id = r.u32(); x.print = r.u32(); x.uid = r.text(64); x.token = r.text(64);
+            x.locked = r.boolean(); s.sync.links.push_back(std::move(x));
+        }
+    }
     return r.ok && validate(s);
 }
 }
@@ -184,7 +206,7 @@ bool encodeSnapshot(const State &state, uint64_t generation, std::vector<uint8_t
     if (!payload.ok || payload.data.size() > limits::snapshotBytes - 28) return false;
     Writer w;
     const char magic[] = "PDASNAP1";
-    w.data.insert(w.data.end(), magic, magic + 8); w.u32(4); w.u64(generation); w.u32(uint32_t(payload.data.size()));
+    w.data.insert(w.data.end(), magic, magic + 8); w.u32(5); w.u64(generation); w.u32(uint32_t(payload.data.size()));
     w.data.insert(w.data.end(), payload.data.begin(), payload.data.end());
     const uint32_t checksum = crc32(w.data.data(), w.data.size()); w.u32(checksum);
     data = std::move(w.data);
@@ -196,7 +218,7 @@ bool decodeSnapshot(const std::vector<uint8_t> &data, State &state, uint64_t &ge
     if (r.u32() != crc32(data.data(), data.size() - 4)) return false;
     r.pos = 8;
     const uint32_t schema = r.u32();
-    if (schema < 1 || schema > 4) return false;
+    if (schema < 1 || schema > 5) return false;
     const uint64_t gen = r.u64(); const size_t size = r.u32();
     if (size != data.size() - 28 || !gen) return false;
     State candidate;

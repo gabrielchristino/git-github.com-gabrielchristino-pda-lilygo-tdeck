@@ -35,9 +35,9 @@ A licença da referência está em [licenses/t-deck-os-MIT.txt](licenses/t-deck-
 - TinyGPSPlus 1.1.0: código em `vendor/TinyGPSPlus`, copyright Mikal Hart,
   LGPL 2.1 ou posterior; avisos preservados nos fontes.
   Projeto: <https://github.com/mikalhart/TinyGPSPlus>.
-- `src/ui/font_pt.c`: glifos rasterizados de DejaVu Sans, com suporte a português.
-  A licença e os avisos da fonte estão em [licenses/DejaVu.txt](licenses/DejaVu.txt).
-  `tools/generate_font.ps1` reproduz a geração no Windows com DejaVu Sans instalada.
+- `src/ui/font_ui.c`: glifos rasterizados de Noto Sans, com suporte a português,
+  sob SIL OFL 1.1: [licenses/NotoSans-OFL.txt](licenses/NotoSans-OFL.txt).
+  `tools/generate_ui_assets.py` reproduz as fontes e os ícones próprios (`src/ui/icons.c`).
 
 A sequência de inicialização e a pinagem de `src/hal/tdeck.cpp` foram adaptadas
 das referências locais e dos exemplos oficiais LilyGO T-Deck:

@@ -1,5 +1,6 @@
 #include "pda/workspace.h"
 #include "pda/ui_style.h"
+#include "pda/ui_common.h"
 #include "pda/datetime.h"
 #include "pda/more_games.h"
 #include <algorithm>
@@ -29,9 +30,47 @@ lv_obj_t *Workspace::button(lv_obj_t *parent, const std::string &text, int x, in
     lv_obj_set_user_data(object, &tags_.back());
     lv_obj_add_event_cb(object, clicked, LV_EVENT_CLICKED, this);
     auto *textObject = lv_label_create(object); lv_obj_set_size(textObject, width - 6, 18);
+    lv_obj_set_style_text_align(textObject, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_long_mode(textObject, LV_LABEL_LONG_DOT); lv_label_set_text(textObject, text.c_str()); lv_obj_center(textObject);
     lv_group_add_obj(focus_, object); focusables_.push_back(object);
     return object;
+}
+// List card: colored badge, bold title and one line of detail.
+lv_obj_t *Workspace::row(lv_obj_t *parent, const std::string &title, const std::string &detail, int y, Command command, int argument, const std::string &badge, uint32_t color, int height) {
+    auto *object = lv_btn_create(parent); style::button(object);
+    const int width = lv_obj_get_style_width(parent, 0) - lv_obj_get_style_pad_left(parent, 0) * 2 - (parent == body_ ? 0 : 6);
+    lv_obj_set_pos(object, 0, y); lv_obj_set_size(object, width, height); lv_obj_set_style_radius(object, 9, 0);
+    tags_.push_back({command, argument}); lv_obj_set_user_data(object, &tags_.back());
+    lv_obj_add_event_cb(object, clicked, LV_EVENT_CLICKED, this);
+    const int left = badge.empty() ? 10 : 42;
+    auto line = [&](const std::string &value, const lv_font_t *font, int top) {
+        auto *text = lv_label_create(object); lv_obj_set_pos(text, left, top); lv_obj_set_size(text, width - left - 10, font->line_height);
+        lv_label_set_long_mode(text, LV_LABEL_LONG_DOT); lv_obj_set_style_text_font(text, font, 0);
+        lv_label_set_text(text, value.c_str()); return text;
+    };
+    line(title, &pda_font_bold, detail.empty() ? (height - 20) / 2 : (height - 36) / 2);
+    if (!detail.empty()) lv_obj_set_style_text_opa(line(detail, &pda_font_small, (height - 36) / 2 + 18), 190, 0);
+    if (!badge.empty()) {
+        auto *mark = lv_label_create(object); lv_obj_set_pos(mark, 7, (height - 30) / 2); lv_obj_set_size(mark, 27, 27);
+        lv_obj_set_style_radius(mark, LV_RADIUS_CIRCLE, 0); lv_obj_set_style_bg_opa(mark, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(mark, lv_color_hex(color), 0); lv_obj_set_style_text_color(mark, lv_color_white(), 0);
+        lv_obj_set_style_text_font(mark, &pda_font_bold, 0); lv_obj_set_style_text_align(mark, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_style_pad_top(mark, 4, 0); lv_label_set_text(mark, badge.c_str());
+    }
+    lv_group_add_obj(focus_, object); focusables_.push_back(object); return object;
+}
+lv_obj_t *Workspace::toggle(const std::string &title, bool on, int y, Command command) {
+    auto *object = row(body_, title, "", y, command, 0, "", 0, 34);
+    sliding(object, on); return object;
+}
+void Workspace::sliding(lv_obj_t *object, bool on) {
+    auto *track = lv_obj_create(object); lv_obj_remove_style_all(track);
+    lv_obj_set_size(track, 38, 20); lv_obj_align(track, LV_ALIGN_RIGHT_MID, -8, 0);
+    lv_obj_set_style_radius(track, 10, 0); lv_obj_set_style_bg_opa(track, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(track, lv_color_hex(on ? 0x2BA35C : 0xA8B2C6), 0); lv_obj_clear_flag(track, LV_OBJ_FLAG_CLICKABLE);
+    auto *thumb = lv_obj_create(track); lv_obj_remove_style_all(thumb);
+    lv_obj_set_pos(thumb, on ? 20 : 2, 2); lv_obj_set_size(thumb, 16, 16); lv_obj_set_style_radius(thumb, 8, 0);
+    lv_obj_set_style_bg_opa(thumb, LV_OPA_COVER, 0); lv_obj_set_style_bg_color(thumb, lv_color_white(), 0); lv_obj_clear_flag(thumb, LV_OBJ_FLAG_CLICKABLE);
 }
 void Workspace::clicked(lv_event_t *event) {
     auto *self = static_cast<Workspace *>(lv_event_get_user_data(event));
@@ -44,7 +83,7 @@ void Workspace::clear() {
     lv_obj_set_style_pad_all(body_, 6, 0);
     lv_obj_set_scroll_dir(body_, LV_DIR_VER);
     fields_.clear(); multiline_.clear(); focusables_.clear(); tags_.clear();
-    canvas_ = cursor_ = clockLabel_ = stopwatchLabel_ = timerLabel_ = nullptr;
+    canvas_ = cursor_ = clockLabel_ = stopwatchLabel_ = timerLabel_ = dateLabel_ = answer_ = nullptr;
     mapCanvas_ = nullptr;
     mapQueryLabel_ = nullptr;
     mapPanel_ = mapMenuButton_ = mapNamesButton_ = nullptr;
@@ -57,7 +96,7 @@ void Workspace::markSession(bool urgent) {
     sys_.changed(urgent);
 }
 void Workspace::open(AppId app, bool resume) {
-    app_ = app; modal_ = Modal::None; pending_ = Command::None; search_.clear(); searchEditing_ = false;
+    app_ = app; modal_ = Modal::None; pending_ = Command::None; search_.clear(); searchEditing_ = true;
     homeRequested_=false;
     if(app==AppId::Map) { mapControlsVisible_=false; contentFocus_=true; mapMoving_=false; mapSearchOpen_=false; mapApproximate_=false; }
     auto &session = sys_.state.session;
@@ -73,11 +112,11 @@ void Workspace::open(AppId app, bool resume) {
     session.app = int8_t(app); session.home = false; pauseSnake(); lastGameStep_=sys_.now(); sys_.changed(true); render();
 }
 void Workspace::render() {
-    rendering_ = true; clear();
+    rendering_ = true; clear(); revision_ = sys_.revision();
     auto &v = sys_.state.session;
-    if (v.view == 1 && v.form > 0 && v.form <= uint8_t(Form::Calculator)) editor(Form(v.form), true);
+    if (v.view == 1 && v.form > 0 && v.form <= uint8_t(Form::Alarm)) editor(Form(v.form), true);
     else if (app_ == AppId::Calendar && v.view == 2) calendar();
-    else if (app_ == AppId::Clock) clock();
+    else if (app_ == AppId::Clock && v.view) clock();
     else if (app_ == AppId::Calculator) calculator();
     else if (app_ == AppId::Settings) settings();
     else if (app_ == AppId::Games) gameScreen();
@@ -89,6 +128,8 @@ void Workspace::render() {
     if (app_!=AppId::Map && !editing_ && !focusables_.empty()) {
         const int selected = std::min<int>(std::max<int>(0, v.selected), int(focusables_.size()) - 1);
         lv_group_focus_obj(focusables_[selected]); lv_obj_scroll_to_view(focusables_[selected], LV_ANIM_OFF);
+        // Boards take the keys directly, so no toolbar button should look active.
+        if (app_ == AppId::Games && v.document) lv_obj_clear_state(focusables_[selected], LV_STATE_FOCUSED);
     }
     rendering_ = false; refreshFooter();
 }
@@ -102,7 +143,7 @@ void Workspace::checkpoint() {
 void Workspace::leave() {
     pauseSnake();
     checkpoint(); fields_.clear(); focusables_.clear(); multiline_.clear();
-    canvas_ = cursor_ = clockLabel_ = stopwatchLabel_ = timerLabel_ = nullptr;
+    canvas_ = cursor_ = clockLabel_ = stopwatchLabel_ = timerLabel_ = dateLabel_ = answer_ = nullptr;
     mapCanvas_ = nullptr;
     mapQueryLabel_ = nullptr;
     mapPanel_ = mapMenuButton_ = mapNamesButton_ = nullptr;
@@ -115,10 +156,47 @@ void Workspace::moveFocus(int delta) {
     if (focused) lv_obj_scroll_to_view(focused, LV_ANIM_OFF);
     markSession();
 }
-bool Workspace::consumesHome() {
-    if (modal_ == Modal::None) return false;
-    if (modal_ == Modal::Notification) sys_.dismissNotification();
-    modal_ = Modal::None; render(); return true;
+// Ball and WASD follow the screen geometry; the edge scrolls remaining content.
+void Workspace::navigate(const InputEvent &event) {
+    int dx, dy; ui::direction(event, dx, dy);
+    auto *next = ui::neighbor(focusables_, lv_group_get_focused(focus_), dx, dy);
+    if (next) { lv_group_focus_obj(next); lv_obj_scroll_to_view_recursive(next, LV_ANIM_OFF); markSession(); }
+    else if (dy) lv_obj_scroll_by_bounded(body_, 0, -dy * 30, LV_ANIM_OFF);
+}
+bool Workspace::back() {
+    auto &v = sys_.state.session;
+    if (modal_ != Modal::None) {
+        if (modal_ == Modal::Notification) sys_.dismissNotification();
+        modal_ = Modal::None; render(); return true;
+    }
+    if (app_ == AppId::Map) {
+        if (mapSearchOpen_) { mapCommand(Command::MapSearchBack); return true; }
+        if (mapControlsVisible_) { mapControls(false); return true; }
+        return false;
+    }
+    if (app_ == AppId::Games) { if (!v.document) return false; execute(Command::GameMenu, 0); return true; }
+    checkpoint();
+    if (v.view == 1 && app_ != AppId::Calculator) {
+        // A valid appointment is kept; an incomplete one stays as a visible draft.
+        if ((form_ == Form::Event || form_ == Form::Alarm) && saveForm(true)) return true;
+        const Form form = form_;
+        v.form = 0; v.editing = false; v.selected = 0; v.draft.clear();
+        v.view = form == Form::Clock || form == Form::Timer ? 5 : form == Form::Settings ? 7 :
+            form == Form::Cell ? 4 : form == Form::Rename ? (app_ == AppId::Draw ? 3 : 4) : 0;
+    } else if (v.view == 3 || v.view == 4) { v.view = 0; v.selected = 0; }
+    else if (v.view == 0 && !search_.empty()) { search_.clear(); v.selected = 0; render(); return true; }
+    else if (v.view == 0 && app_ == AppId::Calendar) { v.view = 2; v.selected = 0; }
+    else if (v.view == 0 && app_ == AppId::Clock) { v.view = 5; v.selected = 0; }
+    else return false;
+    sys_.changed(true); render(); return true;
+}
+void Workspace::openDocument(uint32_t id) { modal_ = Modal::None; openItem(id); }
+void Workspace::quickNote(const std::string &text) {
+    auto &s = sys_.state;
+    if (s.notes.size() >= limits::notes) { message("Limite de itens atingido. Exporte e remova um item para criar outro."); return; }
+    const uint32_t id = s.allocateId(); if (!id) { message("Limite de identificadores atingido."); return; }
+    Note note; note.id = id; note.title = ui::firstLine(text, 40); note.text = text; s.notes.push_back(note);
+    openItem(id);
 }
 void Workspace::handle(const InputEvent &input) {
     InputEvent event = input;
@@ -126,8 +204,7 @@ void Workspace::handle(const InputEvent &input) {
     if (modal_ != Modal::None) {
         wasdMovement(event);
         if (event.action == Action::Move) {
-            const int steps = modal_ == Modal::Symbols && event.y ? 8 : 1;
-            for (int i = 0; i < steps; ++i) moveFocus(event.y ? event.y : event.x);
+            navigate(event);
         }
         else if (event.action == Action::Next) moveFocus(1);
         else if (event.action == Action::Activate) {
@@ -154,6 +231,10 @@ void Workspace::handle(const InputEvent &input) {
         else render();
         refreshFooter(); return;
     }
+    // Calendar shortcuts, BlackBerry style: N creates an event, H returns to today.
+    if (v.view == 2 && event.action == Action::Text && (event.character == 'n' || event.character == 'h')) {
+        pending_ = event.character == 'n' ? Command::NewItem : Command::CalToday; return;
+    }
     if ((editing_ && cursorNavigation_) || (!editing_ && !(v.view == 0 && searchEditing_))) wasdMovement(event);
     if (app_ == AppId::Sheet && v.view == 4 && contentFocus_ && event.action == Action::Text && event.character >= 32 && event.character < 127) {
         editor(Form::Cell, false);
@@ -169,12 +250,13 @@ void Workspace::handle(const InputEvent &input) {
         pending_ = Command::Pen; return;
     }
     if (app_ == AppId::Calendar && v.view == 2 && contentFocus_ && event.action == Action::Move) {
-        const int delta = event.y ? (event.y > 0 ? 7 : -7) : (event.x > 0 ? 1 : -1);
+        int dx, dy; ui::direction(event, dx, dy); const int delta = dy * 7 + dx;
         v.day = dateKey(addDays(fromDateKey(v.day), delta)); v.selected = 0; markSession(); render(); return;
     }
     if (app_ == AppId::Sheet && v.view == 4 && contentFocus_ && event.action == Action::Move) {
-        v.row = int16_t(std::max(0, std::min(limits::rows - 1, int(v.row) + (event.y > 0 ? 1 : event.y < 0 ? -1 : 0))));
-        v.column = int16_t(std::max(0, std::min(limits::columns - 1, int(v.column) + (event.x > 0 ? 1 : event.x < 0 ? -1 : 0))));
+        int dx, dy; ui::direction(event, dx, dy);
+        v.row = int16_t(std::max(0, std::min(limits::rows - 1, int(v.row) + dy)));
+        v.column = int16_t(std::max(0, std::min(limits::columns - 1, int(v.column) + dx)));
         v.selected = 0; markSession(); render(); return;
     }
     if (editing_ && field_ < fields_.size()) {
@@ -197,7 +279,7 @@ void Workspace::handle(const InputEvent &input) {
         }
         checkpoint(); markSession(); refreshFooter(); return;
     }
-    if (event.action == Action::Move) moveFocus(event.y ? event.y : event.x);
+    if (event.action == Action::Move) navigate(event);
     else if (event.action == Action::Next) moveFocus(1);
     else if (event.action == Action::Activate) {
         auto *focused = lv_group_get_focused(focus_); if (focused) lv_event_send(focused, LV_EVENT_CLICKED, nullptr);
@@ -205,9 +287,12 @@ void Workspace::handle(const InputEvent &input) {
         auto *focused = lv_group_get_focused(focus_);
         const auto found = std::find(fields_.begin(), fields_.end(), focused);
         if (found != fields_.end()) { fieldFocus(size_t(found - fields_.begin()), true); insert(std::string(1, char(event.character))); }
-        else if (v.view == 0) { searchEditing_ = true; search_ += char(event.character); v.selected = 0; render(); }
-    } else if (event.action == Action::Backspace && v.view == 0 && !search_.empty()) {
-        search_.pop_back(); v.selected = 0; render();
+        else if (v.view == 0) { searchEditing_ = true; search_ += char(event.character); v.selected = app_ == AppId::Calendar ? 2 : 1; render(); }
+    } else if (event.action == Action::Backspace) {
+        const auto found = std::find(fields_.begin(), fields_.end(), lv_group_get_focused(focus_));
+        if (found != fields_.end()) { fieldFocus(size_t(found - fields_.begin()), true); lv_textarea_del_char(fields_[field_]); checkpoint(); }
+        else if (v.view == 0 && !search_.empty()) { search_.pop_back(); v.selected = search_.empty() ? 0 : app_ == AppId::Calendar ? 2 : 1; render(); }
+        else if (!back()) homeRequested_ = true;
     }
 }
 void Workspace::tick() {
@@ -215,6 +300,8 @@ void Workspace::tick() {
         const Command command = pending_; const int argument = argument_; pending_ = Command::None;
         checkpoint(); execute(command, argument);
     }
+    // The phone changed the data behind this list.
+    if (revision_ != sys_.revision() && modal_ == Modal::None && (sys_.state.session.view == 0 || sys_.state.session.view == 2) && app_ != AppId::Map && app_ != AppId::Games) render();
     if (clockLabel_ && uint32_t(sys_.now() - lastClock_) >= 200) { lastClock_ = sys_.now(); refreshClock(); }
     if(mapCanvas_ && mapGpsRevision_!=maps::gps().revision) {
         mapGpsRevision_=maps::gps().revision;
@@ -237,35 +324,47 @@ void Workspace::tick() {
 }
 void Workspace::refreshFooter() {
     std::string text;
-    if (modal_ != Modal::None) text = "WASD: mover | Enter: escolher";
-    else if(app_==AppId::Map) text = contentFocus_ ? "WASD: mover | I/O: zoom | F: GPS" : "Menu | M: mapa | Enter: escolher";
-    else if (!sys_.store.ready()) text = "SEM SALVAR: abra Ajustes > Memória";
+    const auto &v = sys_.state.session;
+    if (modal_ != Modal::None) text = "Enter: escolher  •  Segure a bola: voltar";
+    else if(app_==AppId::Map) text = contentFocus_ ? "WASD: mover  •  I/O: zoom  •  F: GPS" : "M: mapa  •  Enter: escolher";
+    else if (!sys_.store.ready()) text = "SEM SALVAR: abra Ajustes";
     else if (!sys_.store.error().empty()) text = "ERRO ao salvar: abra Ajustes";
     else if (app_ == AppId::Games) {
-        if (!sys_.state.session.document) text = "WASD/Enter | 1-9/0: jogar | ";
-        else if (sys_.state.session.document == 5) text = "A-Z: tentar | Enter: jogos | ";
-        else if (sys_.state.session.document == 3) text = "WASD | Enter: abrir | F: marcar | ";
-        else if (sys_.state.session.document == 4) text = "WASD | Enter/1-9 | M: jogos | ";
-        else if (sys_.state.session.document >= 6) text = "WASD/Enter | M: jogos | ";
-        else text = "WASD | U: desfaz | M: jogos | ";
+        if (!v.document) text = "1-9, 0: jogar direto";
+        else if (v.document == 5) text = "A-Z: tentar  •  Enter: jogos";
+        else if (v.document == 4) text = "1-9: número  •  H: dica  •  M: jogos";
+        else text = "WASD: mover  •  Enter: ação  •  M: jogos";
     }
-    else if (editing_) text = cursorNavigation_ ? "Cursor WASD | Shift+$: texto | " : "Texto | Shift+$: cursor | ";
-    else if (canvas_ || sys_.state.session.view == 2 || sys_.state.session.view == 4)
-        text = contentFocus_ ? "WASD: mover | m: menu | " : "WASD: menu | m: conteúdo | ";
-    else if (sys_.state.session.view == 0) text = searchEditing_ ? "Busca | Shift+$: navegar | " : "WASD | Shift+$: buscar | ";
-    else text = "WASD: mover | Enter: abrir | ";
-    if (app_!=AppId::Map && modal_ == Modal::None && sys_.store.ready() && sys_.store.error().empty()) text += sys_.dirty() ? "salvando…" : "salvo";
-    if (strcmp(lv_label_get_text(footer_), text.c_str())) lv_label_set_text(footer_, text.c_str());
+    else if (editing_) text = cursorNavigation_ ? "WASD move o cursor  •  Shift+$: escrever" : form_ == Form::Calculator ? "Enter: calcular  •  Shift+$: cursor" : multiline_[field_] ? "Clique na bola: concluir  •  Shift+$: cursor" : "Enter: próximo  •  Shift+$: cursor";
+    else if (v.view == 2) text = contentFocus_ ? "Enter: dia  •  N: novo  •  H: hoje  •  M: menu" : "M: voltar aos dias";
+    else if (canvas_ || v.view == 4) text = contentFocus_ ? (canvas_ ? "Bola: mover  •  Clique: caneta  •  M: menu" : "Digite: preencher  •  M: menu") : "M: voltar ao conteúdo";
+    else if (v.view == 0) text = searchEditing_ ? "Digite: buscar  •  Segure a bola: voltar" : "WASD: mover  •  Shift+$: buscar";
+    else text = "Enter: abrir  •  Segure a bola: voltar";
+    if (app_!=AppId::Map && modal_ == Modal::None && sys_.store.ready() && sys_.store.error().empty() && sys_.dirty()) text += "  •  salvando…";
+    ui::setText(footer_, text);
 }
 void Workspace::message(const std::string &text, Modal modal) {
     pauseSnake();
     checkpoint(); modal_ = modal; message_ = text;
     rendering_ = true; clear();
-    label(body_, text, 0, 0);
     const bool confirm = modal == Modal::ConfirmDelete || modal == Modal::ConfirmClear || modal == Modal::ConfirmInitialize || modal == Modal::ConfirmGameReset || modal == Modal::ConfirmWarehouseLevel;
-    auto *ok = button(body_, confirm ? "Confirmar" : "Voltar", 0, 112, 140, confirm ? Command::ConfirmYes : Command::Cancel);
+    const int width = lv_obj_get_width(body_) - lv_obj_get_style_pad_left(body_, 0) * 2;
+    auto *cardObject = lv_obj_create(body_); lv_obj_remove_style_all(cardObject);
+    lv_obj_set_pos(cardObject, 0, 0); lv_obj_set_width(cardObject, width);
+    lv_obj_set_style_radius(cardObject, 12, 0); lv_obj_set_style_bg_opa(cardObject, LV_OPA_COVER, 0); lv_obj_set_style_bg_color(cardObject, lv_color_hex(style::surface), 0);
+    lv_obj_set_style_border_width(cardObject, 1, 0); lv_obj_set_style_border_color(cardObject, lv_color_hex(style::line), 0);
+    lv_obj_clear_flag(cardObject, LV_OBJ_FLAG_SCROLLABLE);
+    auto *content = label(body_, text, 14, 12, width - 28); lv_obj_update_layout(content);
+    const int height = std::max(118, int(lv_obj_get_height(content)) + 24); lv_obj_set_height(cardObject, height);
+    auto *ok = button(body_, confirm ? "Confirmar" : "Voltar", confirm ? 0 : (width - 150) / 2, height + 10, 150, confirm ? Command::ConfirmYes : Command::Cancel, 0, 34);
+    style::primary(ok);
     if (confirm) {
-        auto *cancel = button(body_, "Cancelar", 151, 112, 140, Command::Cancel); lv_group_focus_obj(cancel);
+        if (modal != Modal::ConfirmGameReset && modal != Modal::ConfirmWarehouseLevel) {
+            lv_obj_set_style_bg_color(ok, lv_color_hex(style::danger), 0); lv_obj_set_style_border_color(ok, lv_color_hex(style::danger), 0);
+            lv_obj_set_style_bg_color(ok, lv_color_hex(style::danger), LV_STATE_FOCUSED);
+            lv_obj_set_style_border_width(ok, 3, LV_STATE_FOCUSED);
+        }
+        auto *cancel = button(body_, "Cancelar", width - 150, height + 10, 150, Command::Cancel, 0, 34); lv_group_focus_obj(cancel);
     } else lv_group_focus_obj(ok);
     rendering_ = false; refreshFooter();
 }
@@ -296,7 +395,7 @@ void Workspace::execute(Command command, int argument) {
     case Command::NewItem: newItem(); break;
     case Command::OpenItem: openItem(uint32_t(argument)); break;
     case Command::BackList:
-        v.view = 0; v.form = 0; v.editing = false; v.draft.clear(); v.selected = 0; search_.clear(); searchEditing_ = false; sys_.changed(true); render(); break;
+        v.view = 0; v.form = 0; v.editing = false; v.draft.clear(); v.selected = 0; search_.clear(); searchEditing_ = true; sys_.changed(true); render(); break;
     case Command::Field: fieldFocus(size_t(argument), true); break;
     case Command::SaveForm: case Command::SaveCell: case Command::SaveSettings: saveForm(); break;
     case Command::DeleteItem: message("Excluir este item? Esta ação será salva.", Modal::ConfirmDelete); break;
@@ -343,6 +442,13 @@ void Workspace::execute(Command command, int argument) {
     case Command::CalDay:
         v.day = uint32_t(argument); v.view = 0; v.selected = 0; sys_.changed(true); render(); break;
     case Command::CalMonth: v.view = 2; v.form = 0; sys_.changed(true); render(); break;
+    case Command::Alarms: v.view = 0; v.selected = 0; v.document = 0; search_.clear(); searchEditing_ = true; sys_.changed(true); render(); break;
+    case Command::AlarmDay: case Command::AlarmOn: {
+        if (form_ != Form::Alarm || v.draft.size() != 4) break;
+        if (command == Command::AlarmOn) v.draft[3] = v.draft[3] == "1" ? "0" : "1";
+        else v.draft[2] = std::to_string(atoi(v.draft[2].c_str()) ^ 1 << argument);
+        v.editing = false; v.selected = int16_t(command == Command::AlarmOn ? 3 : 6 + argument); sys_.changed(true); render(); break;
+    }
     case Command::SetClock: editor(Form::Clock, false); break;
     case Command::EditSettings: editor(Form::Settings, false); break;
     case Command::Stopwatch: sys_.toggleStopwatch(); render(); break;
@@ -368,7 +474,7 @@ void Workspace::execute(Command command, int argument) {
         break;
     case Command::Composition: s.preferences.composeSymbols = !s.preferences.composeSymbols; sys_.changed(true); render(); break;
     case Command::SaveNow: message(sys_.save() ? "Dados salvos e verificados na flash." : sys_.store.error()); break;
-    case Command::Help: message("WASD: mover. Enter: editar (WASD vira texto). Fórmulas: =A1+B1, =SUM(A1:A5), AVG, MIN, MAX, COUNT. Separador ; e decimal com ponto. Use Símbolos para = e acentos."); break;
+    case Command::Help: message("Bola ou WASD: mover. Digite para preencher. Fórmulas: =A1+B1, =SUM(A1:A5), AVG, MIN, MAX, COUNT. Separador ; e decimal com ponto. Use Símbolos para = e acentos."); break;
     case Command::GameSelect:
         if (argument >= 0 && argument < int(games::count)) {
             s.games.selected = uint8_t(argument); v.document = uint32_t(argument + 1); v.view = 8; v.selected = 0;
@@ -408,7 +514,7 @@ void Workspace::symbols() {
     checkpoint(); modal_ = Modal::Symbols; rendering_ = true; clear();
     static const char *values[] = {"0","1","2","3","4","5","6","7","8","9","=","+","-","*","/","(",")",":",";",".",",","%","[","]","_","\\","<",">","á","é","í","ó","ú","â","ê","ô","ã","õ","ç","à","Á","É","Í","Ó","Ú","Â","Ê","Ô","Ã","Õ","Ç","À","@","#","&","!"};
     for (size_t i = 0; i < sizeof(values) / sizeof(values[0]); ++i)
-        button(body_, values[i], int(i % 8) * 37, int(i / 8) * 22, 33, Command::Symbol, int(i), 19);
-    lv_group_focus_obj(focusables_[0]); rendering_ = false;
+        button(body_, values[i], int(i % 8) * 39, int(i / 8) * 26, 35, Command::Symbol, int(i), 23);
+    lv_group_focus_obj(focusables_[0]); rendering_ = false; refreshFooter();
 }
 }

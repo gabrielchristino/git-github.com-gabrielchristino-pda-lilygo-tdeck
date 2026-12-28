@@ -144,14 +144,14 @@ void Workspace::mapScreen() {
     button(mapPanel_,"GPS",158,0,74,Command::MapGps);
     button(mapPanel_,"Centro",237,0,74,Command::MapReset);
     mapNamesButton_=button(mapPanel_,"Nomes",0,33,74,Command::MapLabels);
-    lv_obj_set_style_bg_color(mapNamesButton_,lv_color_hex(style::selected),LV_STATE_CHECKED);
-    lv_obj_set_style_text_color(mapNamesButton_,lv_color_hex(style::ink),LV_STATE_CHECKED);
+    lv_obj_set_style_bg_color(mapNamesButton_,lv_color_hex(style::accent()),LV_STATE_CHECKED);
+    lv_obj_set_style_text_color(mapNamesButton_,lv_color_white(),LV_STATE_CHECKED);
     if(mapLabels_) lv_obj_add_state(mapNamesButton_,LV_STATE_CHECKED);
     button(mapPanel_,"Ajuda",79,33,74,Command::MapHelp);
-    button(mapPanel_,"Inicio",158,33,74,Command::MapHome);
+    button(mapPanel_,"Início",158,33,74,Command::MapHome);
     button(mapPanel_,"Fechar",237,33,74,Command::MapMenu);
     button(mapPanel_,"Buscar",0,66,74,Command::MapSearch);
-    label(mapPanel_,"B: rua ou rua, numero",85,70,220);
+    label(mapPanel_,"B: rua ou rua, número",85,70,220);
     mapMenuButton_=button(body_,"Menu",264,1,54,Command::MapMenu,0,23);
     mapControls(mapControlsVisible_);
     mapGpsRevision_=maps::gps().revision;
@@ -233,12 +233,12 @@ void Workspace::mapHandle(InputEvent event) {
     }
 }
 void Workspace::mapSearchScreen() {
-    label(body_,"Buscar rua / numero",6,3,308);
+    label(body_,"Buscar rua / número",6,3,308);
     mapQueryLabel_=label(body_,mapQuery_.empty()?"> Digite parte do nome":"> "+mapQuery_,6,28,308);
     lv_label_set_long_mode(mapQueryLabel_,LV_LABEL_LONG_DOT);
     lv_obj_set_style_bg_color(mapQueryLabel_,lv_color_hex(0xFFFFFF),0);
     lv_obj_set_style_bg_opa(mapQueryLabel_,LV_OPA_COVER,0);
-    label(body_,"Offline | numero = posicao aproximada",6,52,308);
+    label(body_,"Offline | número = posição aproximada",6,52,308);
     if(mapNumberSearch_ && !mapAddressResults_.empty()) {
         for(size_t i=0;i<mapAddressResults_.size();++i) {
             const auto &result=mapAddressResults_[i];
@@ -247,11 +247,11 @@ void Workspace::mapSearchScreen() {
             auto *b=button(body_,maps::addressStreetName(result.street),6,77+int(i)*43,308,Command::MapAddressResult,int(i),40);
             auto *title=lv_obj_get_child(b,0); lv_obj_set_align(title,LV_ALIGN_TOP_LEFT); lv_obj_set_pos(title,2,0);
             auto *description=label(b,details,2,18,298);
-            lv_obj_set_style_text_color(description,lv_color_hex(0x866020),0);
+            lv_obj_remove_local_style_prop(description,LV_STYLE_TEXT_COLOR,0); lv_obj_set_style_text_font(description,&pda_font_small,0);
         }
     } else if(mapResults_.empty()) {
-        const char *empty=mapNumberSearch_?"Nao foi possivel estimar esse numero.\nUse rua, numero (sem complemento).\nOu pesquise somente o nome da rua.":"Nenhuma rua encontrada no recorte.\nTente outro nome (min. 2 letras).";
-        label(body_,mapSearchDone_?empty:"Ex.: nacoes unidas, 12501\nSem numero: digite apenas a rua.\nEnter: buscar | bola: escolher",6,83,308);
+        const char *empty=mapNumberSearch_?"Não foi possível estimar esse número.\nUse rua, número (sem complemento).\nOu pesquise somente o nome da rua.":"Nenhuma rua encontrada no recorte.\nTente outro nome (min. 2 letras).";
+        label(body_,mapSearchDone_?empty:"Ex.: nações unidas, 12501\nSem número: digite apenas a rua.\nEnter: buscar | bola: escolher",6,83,308);
     } else {
         for(size_t i=0;i<mapResults_.size();++i) {
             const auto &f=maps::features[mapResults_[i].feature];

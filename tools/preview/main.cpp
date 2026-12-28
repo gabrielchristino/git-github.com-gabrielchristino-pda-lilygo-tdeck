@@ -64,8 +64,9 @@ static void pump(uint32_t elapsed = 10) {
 static void input(pda::Action action,int x=0,int y=0,uint8_t c=0) { shell->handle({action,int16_t(x),int16_t(y),c}); pump(); }
 static void type(const char *text) { while(*text) input(pda::Action::Text,0,0,uint8_t(*text++)); }
 static const char *title() { return lv_label_get_text(lv_obj_get_child(lv_obj_get_child(lv_scr_act(),0),1)); }
-static void home() { for(int i=0;i<3 && strcmp(title(),"Aplicativos");++i) input(pda::Action::Home); require(!strcmp(title(),"Aplicativos"),"home"); }
-static void launch(const char *name) { home(); input(pda::Action::ToggleNavigation); type(name); input(pda::Action::Activate,0,0,13); }
+// Holding the ball goes back one level at a time until the home.
+static void home() { for(int i=0;i<5 && !shell->atHome();++i) input(pda::Action::Home); require(shell->atHome(),"home"); }
+static void launch(const char *name) { home(); type(name); input(pda::Action::Activate,0,0,13); }
 static lv_obj_t *findButton(lv_obj_t *parent,const char *text) {
     if(lv_obj_has_flag(parent,LV_OBJ_FLAG_HIDDEN)) return nullptr;
     if(lv_obj_check_type(parent,&lv_btn_class) && lv_obj_get_child_cnt(parent)) {
@@ -97,7 +98,7 @@ static void save(const char *name) {
         for(uint32_t i=0;i<lv_obj_get_child_cnt(body);++i) {
             auto *child=lv_obj_get_child(body,i);
             require(lv_obj_get_x(child)>=0&&lv_obj_get_x(child)+lv_obj_get_width(child)<=320,"game content fits screen width");
-            require(lv_obj_get_y(child)>=0&&lv_obj_get_y(child)+lv_obj_get_height(child)<=(gridOnly?240:219),"game content fits above footer");
+            require(lv_obj_get_y(child)>=0&&lv_obj_get_y(child)+lv_obj_get_height(child)<=(gridOnly?240:pda::style::footerTop),"game content fits above footer");
         }
     }
     FILE *file=fopen(name,"wb"); require(file!=nullptr,"capture file");
@@ -151,6 +152,7 @@ static void fontReferenceCaptures() {
     }
     lv_obj_update_layout(lv_scr_act()); auditGameLabels(page,page); save("font-game-symbols.ppm");
 }
+#include "phone_test.h"
 int main() {
     lv_init(); auditGameCorpus(); static lv_color_t pixels[320*40]; static lv_disp_draw_buf_t buffer;
     lv_disp_draw_buf_init(&buffer,pixels,nullptr,320*40);
@@ -160,10 +162,19 @@ int main() {
     shell=&view; systemState=&system; system.begin(&memory,&platform,0); view.begin(true,system); pump();
     view.setBatteryPercent(100); pump();
     save("home.ppm");
-    type("s"); input(pda::Action::Activate,0,0,13);
-    require(!strcmp(title(),"Calendário"),"launcher WASD moves selection instead of searching");
-    home(); type("wwwda"); input(pda::Action::Activate,0,0,13);
-    require(!strcmp(title(),"Agenda"),"launcher horizontal WASD navigates without ball");
+    input(pda::Action::Move,1,0); input(pda::Action::Activate);
+    require(!strcmp(title(),"Calendário"),"ball moves right on the home grid");
+    home(); input(pda::Action::ToggleNavigation); type("sda"); input(pda::Action::Activate,0,0,13);
+    require(!strcmp(title(),"Calculadora"),"home WASD mode walks the grid in two dimensions");
+    home(); input(pda::Action::Move,0,-1); type("ag"); save("home-search.ppm"); input(pda::Action::Backspace); input(pda::Action::Backspace);
+    require(shell->atHome() && !findButton(lv_scr_act(),"Anotar: ag"),"erasing the search returns to the icons");
+    type("12*(3+4)"); save("home-math.ppm"); require(findButton(lv_scr_act(),"= 84"),"typing a calculation on the home shows its result");
+    input(pda::Action::Activate,0,0,13); require(!strcmp(title(),"Calculadora") && system.state.calculator=="12*(3+4)","calculation opens in the calculator");
+    launch("Lembrar do pao"); require(!strcmp(title(),"Notas") && system.state.notes.size()==1 && system.state.notes[0].text=="Lembrar do pao" && system.state.session.editing,"text typed on the home becomes a note");
+    home(); type("lembrar"); input(pda::Action::Activate,0,0,13);
+    require(system.state.session.document==system.state.notes[0].id && system.state.notes.size()==1,"home search opens an existing note");
+    click("Excluir"); click("Confirmar"); require(system.state.notes.empty(),"quick note removed");
+    input(pda::Action::Backspace); require(shell->atHome(),"Backspace outside a field goes back");
     launch("notas"); click("Novo"); type("Texto persistente"); click("Símbolos"); click("ç");
     require(system.state.notes.size()==1 && system.state.notes[0].text=="Texto persistenteç","note + UTF-8 symbol insertion");
     fill(0,"Minha nota"); save("notes.ppm");
@@ -177,7 +188,7 @@ int main() {
     require(system.state.notes[0].text.find("wasd$")!=std::string::npos,"text mode preserves all WASD letters and literal dollar");
     input(pda::Action::ToggleNavigation); input(pda::Action::Activate,0,0,13);
     require(!system.state.session.editing,"Enter exits multiline cursor mode without inserting newline");
-    type("wwww"); input(pda::Action::Activate,0,0,13); // Symbols button.
+    type("ww"); input(pda::Action::Activate,0,0,13); // Title, then Symbols.
     type("sdw"); input(pda::Action::Activate,0,0,13); // Row down, right, row up -> digit 1.
     require(system.state.session.editing && system.state.notes[0].text.find('1')!=std::string::npos,"symbol palette supports WASD rows and Enter without ball or touch");
     launch("contatos"); click("Novo"); fill(0,"Ana"); fill(1,"+55 11 99999-0000"); fill(2,"ana@example.com"); click("Salvar");
@@ -189,11 +200,11 @@ int main() {
     input(pda::Action::Activate,0,0,13); input(pda::Action::Activate,0,0,13); type("bruno@example.com");
     input(pda::Action::Activate,0,0,13); input(pda::Action::Activate,0,0,13); type("Sem touch");
     input(pda::Action::ToggleNavigation); input(pda::Action::Activate,0,0,13);
-    for(int i=0;i<6;++i) type("w");
+    type("wwwwa"); // Up through the fields, then left to Save.
     input(pda::Action::Activate,0,0,13);
     require(system.state.contacts.size()==2 && system.state.contacts[1].name=="Bruno" && system.state.contacts[1].detail=="Sem touch","keyboard-only multi-field editing");
-    type("ss"); input(pda::Action::Activate,0,0,13);
-    input(pda::Action::Activate,0,0,13); type("ww"); input(pda::Action::Activate,0,0,13);
+    input(pda::Action::Move,0,1); input(pda::Action::Move,0,1); input(pda::Action::Activate,0,0,13);
+    input(pda::Action::Activate,0,0,13); type("wwd"); input(pda::Action::Activate,0,0,13);
     type("a"); input(pda::Action::Activate,0,0,13);
     require(system.state.contacts.size()==1 && system.state.contacts[0].name=="Ana","keyboard-only delete confirmation");
     launch("agenda"); click("Novo"); fill(0,"Reunião"); fill(1,"20/10/2026 09:30"); fill(3,"5"); click("Salvar");
@@ -206,7 +217,7 @@ int main() {
     require(system.state.session.day==pda::dateKey(pda::addDays(pda::fromDateKey(today),-7)),"calendar keyboard up");
     type("s"); require(system.state.session.day==today,"calendar keyboard right and down");
     input(pda::Action::Move,1,0); input(pda::Action::Activate,0,0,13); save("calendar-day.ppm");
-    input(pda::Action::Move,0,1); input(pda::Action::Activate);
+    input(pda::Action::Move,1,0); input(pda::Action::Activate);
     require(system.state.session.view==2,"calendar day-to-month navigation without touch");
     launch("desenho"); click("Novo"); input(pda::Action::Activate); input(pda::Action::Move,8,2); input(pda::Action::Move,5,-8);
     require(std::count(system.state.sketches[0].pixels.begin(),system.state.sketches[0].pixels.end(),uint8_t(0))<int(pda::limits::sketchBytes),"trackball drawing"); save("drawing.ppm");
@@ -236,21 +247,23 @@ int main() {
     require(system.state.session.view==4 && system.state.sheets[0].get(1,0)=="wasd WASD m","menu keystrokes do not replace a cell");
     type("mwd");
     require(system.state.session.row==0 && system.state.session.column==1,"keyboard resumes content navigation after menu");
-    launch("calculadora"); type("2+3*4"); input(pda::Action::Activate,0,0,13); save("calculator-result.ppm"); click("Voltar"); save("calculator.ppm");
-    launch("relogio"); save("clock.ppm"); click("Definir timer"); fill(0,"1"); click("Salvar"); require(system.state.timerRunning && system.state.timerMs<=60000,"timer start");
+    launch("calculadora"); type("2+3*4"); save("calculator.ppm"); input(pda::Action::Activate,0,0,13);
+    require(system.state.calculator=="12*(3+4)2+3*4" && system.state.session.editing,"calculator continues at the end of the previous expression");
+    fill(0,"2+3*4"); require(chatTextPresent(lv_scr_act(),"= 14"),"calculator shows a live result"); save("calculator-result.ppm");
+    launch("relogio"); save("clock.ppm"); click("Timer"); fill(0,"1"); click("Salvar"); require(system.state.timerRunning && system.state.timerMs<=60000,"timer start");
     launch("ajustes"); save("settings.ppm"); click("Salvar agora"); click("Voltar");
     const bool sound=system.state.preferences.sound;
     type("s"); input(pda::Action::Activate,0,0,13);
     require(system.state.preferences.sound!=sound,"settings keyboard selects and activates buttons");
     const bool soundAfterKeyboard=system.state.preferences.sound;
-    if(system.state.preferences.sound) click("Som: ligado");
+    if(system.state.preferences.sound) click("Som");
     const auto alertsBeforeTest=platform.alerts;
     click("Testar som");require(platform.alerts==alertsBeforeTest,"muted sound test does not call speaker");click("Voltar");
-    click("Som: desligado");click("Testar som");
+    click("Som");click("Testar som");
     require(platform.alerts==alertsBeforeTest+1&&!system.notification().empty(),"sound test button routes through system alert");
     save("settings-sound-test.ppm");input(pda::Action::Activate,0,0,13);
     require(system.notification().empty(),"sound test notification dismisses normally");
-    if(!soundAfterKeyboard) click("Som: ligado");
+    if(!soundAfterKeyboard) click("Som");
     launch("jogos"); require(system.state.session.app==10 && system.state.session.view==8,"games launcher"); save("games-menu.ppm");
     type("1"); type("wasd"); require(system.state.games.slots[0].moves>0,"2048 keyboard moves");
     save("game-2048.ppm"); click("Ajuda"); require(findButton(lv_scr_act(),"Partida"),"2048 stats moved into help"); save("game-2048-stats.ppm"); click("Voltar"); type("u"); const auto mergeBoard=system.state.games.slots[0].board;
@@ -350,7 +363,7 @@ int main() {
     require(healthBar()&&lv_bar_get_value(healthBar())==5,"dungeon wounded health bar");
     require(lv_obj_get_style_bg_color(healthBar(),LV_PART_INDICATOR).full==lv_color_hex(0xB82424).full,"dungeon low health turns red");
     dungeon.marks=fog;
-    type("m"); require(lv_obj_get_y(lv_obj_get_child(lv_scr_act(),1))==30,"dungeon exit restores standard layout");
+    type("m"); require(lv_obj_get_y(lv_obj_get_child(lv_scr_act(),1))==pda::style::bodyTop,"dungeon exit restores standard layout");
     type("0"); require(lv_obj_get_y(lv_obj_get_child(lv_scr_act(),1))==0,"dungeon resume restores fullscreen");
     type("m"); save("games-menu-more.ppm");
     launch("mapa"); require(system.state.session.app==11 && system.state.session.view==9,"vector map launcher");
@@ -399,7 +412,7 @@ int main() {
     click("+ Zoom"); require(system.state.session.draft[2]=="2","map touch button zoom");
     click("Fechar"); require(!findButton(lv_scr_act(),"+ Zoom"),"map touch closes controls");
     type("l"); save("map-no-labels.ppm"); type("l");
-    type("m"); require(findButton(lv_scr_act(),"Inicio")!=nullptr,"map keyboard opens controls"); type("m");
+    type("m"); require(findButton(lv_scr_act(),"Início")!=nullptr,"map keyboard opens controls"); type("m");
     pda::maps::updateGps(true,-23.6305,-46.7200,8); pump(); type("f"); save("map-test-gps.ppm");
     // Rebuilding help/search must keep the live viewport and GPS follow mode.
     pda::maps::updateGps(true,-23.6315,-46.7210,8); pump();
@@ -414,13 +427,13 @@ int main() {
     require(pda::encodeSnapshot(system.state,77,mapSnapshot) && pda::decodeSnapshot(mapSnapshot,mapRestored,mapGeneration),"map session snapshot roundtrip");
     require(mapRestored.session.app==11 && mapRestored.session.draft==system.state.session.draft,"map viewport survives snapshot");
     pda::maps::updateGps(false,0,0,0); pump(); save("map-test-no-fix.ppm");
-    click("Menu"); click("Inicio");
-    require(!strcmp(title(),"Aplicativos") && !lv_obj_has_flag(lv_obj_get_child(lv_scr_act(),0),LV_OBJ_FLAG_HIDDEN) &&
-        !lv_obj_has_flag(lv_obj_get_child(lv_scr_act(),2),LV_OBJ_FLAG_HIDDEN),"map menu Home restores launcher bars");
-    require(lv_obj_get_height(mapBody)==184 && lv_obj_get_y(mapBody)==30,"normal app layout restored after map");
-    launch("notas"); input(pda::Action::ToggleNavigation); type("Minha nota"); input(pda::Action::ToggleNavigation);
-    type("s"); input(pda::Action::Activate,0,0,13);
-    require(system.state.session.document==noteId && system.state.session.editing,"list search and WASD selection coexist");
+    click("Menu"); click("Início");
+    require(shell->atHome() && !lv_obj_has_flag(lv_obj_get_child(lv_scr_act(),0),LV_OBJ_FLAG_HIDDEN),"map menu Home restores the status bar");
+    launch("notas");
+    require(lv_obj_get_height(mapBody)==pda::style::bodyHeight && lv_obj_get_y(mapBody)==pda::style::bodyTop &&
+        !lv_obj_has_flag(lv_obj_get_child(lv_scr_act(),2),LV_OBJ_FLAG_HIDDEN),"normal app layout restored after map");
+    type("Minha nota"); save("notes-search.ppm"); input(pda::Action::Activate,0,0,13);
+    require(system.state.session.document==noteId && system.state.session.editing,"typing in a list selects the first match");
     type(" salvo"); pump(800); require(!system.dirty(),"idle autosave");
     pda::System reboot; require(reboot.begin(&memory,&platform,0)==pda::LoadResult::Loaded,"reload complete state");
     require(reboot.state.session.document==noteId && !reboot.state.session.home && reboot.state.session.editing,"restore document and editing mode");
@@ -444,7 +457,7 @@ int main() {
     auto *batteryLabel=lv_obj_get_child(lv_obj_get_child(lv_scr_act(),1),0);
     require(strstr(lv_label_get_text(batteryLabel),"50%") && strstr(lv_label_get_text(batteryLabel),"3750 mV"),"battery tab displays actual voltage and estimate");
     lv_obj_update_layout(batteryLabel);
-    require(lv_obj_get_y(batteryLabel)+lv_obj_get_height(batteryLabel)<=172,"battery diagnostics fit without scrolling");
+    require(lv_obj_get_y(batteryLabel)+lv_obj_get_height(batteryLabel)<=pda::style::bodyHeight-12,"battery diagnostics fit without scrolling");
     save("diagnostic-battery.ppm");
     battery.sample(6000); restoredView.setBatteryStats(battery); pump();
     require(battery.percent==-1 && battery.samples==3 && battery.minimum==3300,"invalid sample preserves valid history");
@@ -464,7 +477,7 @@ int main() {
     auto *gpsLabel=lv_obj_get_child(lv_obj_get_child(lv_scr_act(),1),0);
     require(strstr(lv_label_get_text(gpsLabel),"Reportados: 0"),"GPS diagnostics toggle");
     lv_obj_update_layout(gpsLabel);
-    require(lv_obj_get_y(gpsLabel)+lv_obj_get_height(gpsLabel)<=172,"GPS diagnostic fits below tabs without scrolling");
+    require(lv_obj_get_y(gpsLabel)+lv_obj_get_height(gpsLabel)<=pda::style::bodyHeight-12,"GPS diagnostic fits below tabs without scrolling");
     save("diagnostic-gps-no-signal.ppm");
     restoredView.setGpsDiagnostic("GPS: SERIAL OK / SEM POSICAO\nLigado: 20:15 / 1o fix: 95s\nAntena: OK / usados: 0\nReportados: 12 / com sinal: 5\nC/N0 max: 38 dB-Hz / pico: 41\nNMEA: 12150 / erros: 0 / perdas: 0\nUltimo NMEA: 0s / RX44\nRecebendo; aguardando posicao");
     pump();
@@ -540,7 +553,7 @@ int main() {
         auto *body=lv_obj_get_child(lv_scr_act(),1);
         auto *panel=lv_obj_get_child(body,5);
         lv_area_t bounds; lv_obj_get_coords(panel,&bounds);
-        require(bounds.x1>=0 && bounds.x2<320 && bounds.y1>=30 && bounds.y2<219,"Bluetooth panel fits body above footer");
+        require(bounds.x1>=0 && bounds.x2<320 && bounds.y1>=pda::style::bodyTop && bounds.y2<pda::style::footerTop,"Bluetooth panel fits body above footer");
         for(uint32_t i=0;i<lv_obj_get_child_cnt(panel);++i) {
             auto *child=lv_obj_get_child(panel,i); lv_area_t area; lv_obj_get_coords(child,&area);
             require(area.x1>=bounds.x1 && area.y1>=bounds.y1 && area.x2<=bounds.x2 && area.y2<=bounds.y2,"Bluetooth control fits panel");
@@ -611,8 +624,8 @@ int main() {
         auto *body=lv_obj_get_child(lv_scr_act(),1); lv_obj_update_layout(body);
         for(uint32_t i=0;i<lv_obj_get_child_cnt(body);++i) {
             auto *child=lv_obj_get_child(body,i);
-            require(lv_obj_get_x(child)>=0 && lv_obj_get_x(child)+lv_obj_get_width(child)<=300 &&
-                lv_obj_get_y(child)>=0 && lv_obj_get_y(child)+lv_obj_get_height(child)<=172,"peer controls fit display");
+            require(lv_obj_get_x(child)>=0 && lv_obj_get_x(child)+lv_obj_get_width(child)<=308 &&
+                lv_obj_get_y(child)>=0 && lv_obj_get_y(child)+lv_obj_get_height(child)<=pda::style::bodyHeight-12,"peer controls fit display");
         }
     };
     peerBounds(); save("bluetooth-aparelhos.ppm");
@@ -802,6 +815,7 @@ int main() {
     pda::System chatReboot;require(chatReboot.begin(&memory,&platform,0)==pda::LoadResult::Loaded,"chat session remains compatible with original storage schema");
     puts("chat: real model, keyboard/touch, note confirmation, transient history and storage compatibility OK");
 #endif
+    phoneTests();
     fontReferenceCaptures();
     unsigned unique=0; for(const auto &entry:checkedGlyphs) unique+=unsigned(entry.second.size());
     fprintf(glyphReport,"# %u unique font/codepoint pairs; %u glyph checks; %u visible labels; zero missing/clipped glyphs\n",unique,glyphChecks,labelChecks);

@@ -17,7 +17,10 @@ public:
     void tick();
     void checkpoint();
     void leave();
-    bool consumesHome();
+    // One step back inside the app; false means the shell should show the home.
+    bool back();
+    void openDocument(uint32_t id);
+    void quickNote(const std::string &text);
     bool takeHomeRequest() { const bool requested=homeRequested_; homeRequested_=false; return requested; }
 private:
     enum class Command {
@@ -28,10 +31,11 @@ private:
         Sound, TestSound, Composition, SaveNow, Help, Acknowledge, EditSettings, CalMonth,
         GameSelect, GameMenu, GameNew, GameHelp, GameHelpTab, GameWarehouseLevel, GameSpecial, GameCell,
         MapZoomIn, MapZoomOut, MapGps, MapReset, MapMenu, MapLabels, MapHelp, MapHome,
-        MapSearch, MapFind, MapResult, MapSearchBack, MapAddressResult
+        MapSearch, MapFind, MapResult, MapSearchBack, MapAddressResult,
+        Alarms, AlarmDay, AlarmOn
     };
     enum class Modal { None, Message, ConfirmDelete, ConfirmClear, ConfirmInitialize, Symbols, Notification, ConfirmGameReset, ConfirmWarehouseLevel };
-    enum class Form { None, Note, Contact, Event, Cell, Rename, Clock, Timer, Settings, Calculator };
+    enum class Form { None, Note, Contact, Event, Cell, Rename, Clock, Timer, Settings, Calculator, Alarm };
     static void clicked(lv_event_t *event);
     static void changed(lv_event_t *event);
     static void canvasTouch(lv_event_t *event);
@@ -44,6 +48,10 @@ private:
     void mapSearchScreen(); void mapSearchHandle(InputEvent event);
     lv_obj_t *label(lv_obj_t *parent, const std::string &text, int x, int y, int width = 296);
     lv_obj_t *button(lv_obj_t *parent, const std::string &text, int x, int y, int width, Command cmd, int argument = 0, int height = 27);
+    lv_obj_t *row(lv_obj_t *parent, const std::string &title, const std::string &detail, int y, Command command, int argument, const std::string &badge, uint32_t color, int height = 38);
+    lv_obj_t *toggle(const std::string &title, bool on, int y, Command command);
+    void sliding(lv_obj_t *object, bool on);
+    void lockedItem(uint32_t id); void alarmButtons();
     void clear(); void render(); void list(); void calendar();
     void editor(Form form, bool restoreDraft); void clock(); void calculator();
     void grid(); void canvas(); void settings();
@@ -52,13 +60,13 @@ private:
     void gameHelp(unsigned tab = 0);
     lv_obj_t *gameTile(const std::string &text, int x, int y, int width, int height, uint32_t background, uint32_t ink, int cell = -1);
     void execute(Command command, int argument);
-    void newItem(); void openItem(uint32_t id); void saveForm(); void deleteItem();
+    void newItem(); void openItem(uint32_t id); bool saveForm(bool quiet = false); void deleteItem();
     void formFields(const std::vector<std::string> &names, const std::vector<std::string> &values, const std::vector<bool> &multiline);
     void fieldFocus(size_t index, bool edit); void syncFields();
     void insert(const std::string &text); void symbols();
     void message(const std::string &text, Modal modal = Modal::Message);
-    void drawLine(int x, int y, bool touch = false); void refreshCanvas(); void refreshClock(); void refreshFooter();
-    void moveFocus(int delta); void markSession(bool urgent = false);
+    void drawLine(int x, int y, bool touch = false); void refreshCanvas(); void refreshClock(); void refreshAnswer(); void refreshFooter();
+    void moveFocus(int delta); void navigate(const InputEvent &event); void markSession(bool urgent = false);
     std::string itemTitle(uint32_t id) const;
     System &sys_;
     lv_obj_t *body_, *footer_;
@@ -74,13 +82,13 @@ private:
     std::vector<bool> multiline_;
     size_t field_ = 0;
     std::string search_, message_;
-    lv_obj_t *canvas_ = nullptr, *cursor_ = nullptr, *clockLabel_ = nullptr, *stopwatchLabel_ = nullptr, *timerLabel_ = nullptr;
+    lv_obj_t *canvas_ = nullptr, *cursor_ = nullptr, *clockLabel_ = nullptr, *stopwatchLabel_ = nullptr, *timerLabel_ = nullptr, *dateLabel_ = nullptr, *answer_ = nullptr;
     std::vector<lv_color_t> canvasPixels_;
-    uint32_t lastClock_ = 0;
+    uint32_t lastClock_ = 0, revision_ = 0;
     uint32_t lastGameStep_ = 0;
     bool touchDrawing_ = false;
     bool contentFocus_ = true;
-    bool cursorNavigation_ = false, searchEditing_ = false;
+    bool cursorNavigation_ = false, searchEditing_ = true;
     struct ButtonTag { Command command; int argument; };
     std::deque<ButtonTag> tags_;
     int lastTouchX_ = 0, lastTouchY_ = 0;

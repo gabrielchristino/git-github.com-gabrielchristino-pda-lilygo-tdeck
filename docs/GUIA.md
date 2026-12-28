@@ -4,21 +4,30 @@ O app **Assistente**, incluído no firmware padrão, consulta e cadastra pelos s
 locais, sem abrir outros apps: **Enter** envia, a bola rola o histórico e **Shift + $**
 limpa o chat. Veja [o guia do chat e seus limites](CHAT.md).
 
-Para alertas audíveis, deixe **Ajustes → Som: ligado**. **Testar som** emite o
+Para alertas audíveis, deixe **Ajustes → Som** ligado. **Testar som** emite o
 mesmo aviso usado pelo timer e pela agenda. Veja [áudio e diagnóstico](AUDIO.md).
 
 ## Navegação
 
-No início, use W/A/S/D ou role a bola e clique/Enter para abrir um aplicativo.
-Pressione **Shift + a tecla $** para buscar, digite uma parte do nome e aperte
-Enter. Essa combinação também retorna da busca à navegação sem apagar o filtro.
-Segure o clique da bola por 700 ms para voltar
-ao início. O ícone de casa faz o mesmo por touch.
+No início, role a bola ou toque para escolher um aplicativo; clique ou Enter abre.
+Para ir direto, comece a digitar. A busca mostra aplicativos, contatos,
+compromissos e notas; uma conta como `12*(3+4)` já aparece resolvida. As últimas
+opções criam uma nota com o texto ou o enviam ao Assistente.
+
+Segure o clique da bola por 700 ms para voltar um nível: o diálogo fecha, o
+documento volta à lista e a lista volta ao início. Backspace fora de um campo e a
+seta no canto da barra fazem o mesmo. No Bluetooth e no Assistente, segurar a bola
+vai direto ao início.
+
+O cartão ao lado do relógio mostra o próximo compromisso, o temporizador em
+andamento ou um aviso de salvamento; toque nele para abrir. O número no ícone da
+Agenda conta os compromissos de hoje.
 
 No calendário, na planilha e no desenho, a bola move o dia, célula ou cursor.
 Em todos os apps, também é possível usar **W** (cima), **A** (esquerda), **S**
-(baixo) e **D** (direita), sem Shift. Nas listas e menus, W/A selecionam o item
-anterior e S/D o seguinte. Na paleta de símbolos, W/S mudam uma linha inteira.
+(baixo) e **D** (direita), sem Shift. O foco segue a posição dos botões na tela.
+No início e nas listas, as letras buscam; Shift+$ libera WASD para mover.
+No calendário, **N** cria um compromisso no dia e **H** volta a hoje.
 Enter ativa o botão ou abre um campo para escrever. Os diálogos de confirmação
 também aceitam WASD e Enter.
 Pressione `m` para usar os botões do menu; pressione `m` novamente para retornar
@@ -38,10 +47,9 @@ modo de texto continua adicionando linhas nas notas e confirmando campos simples
 O rodapé mostra o modo atual. Abrir um campo ou restaurar uma sessão começa em
 modo de texto; a escolha temporária de navegação do cursor não é salva.
 
-No início e nas listas, **Shift + $** alterna navegação e busca. Use a combinação
-antes de buscar um nome iniciado por W/A/S/D. Digitar outra letra também inicia
-a busca automaticamente; enquanto a busca está ativa, WASD são letras normais.
-Pressione Shift+$ novamente para escolher um resultado com WASD e Enter.
+No início e nas listas, digitar busca imediatamente e o primeiro resultado fica
+selecionado para o Enter. **Shift + $** troca para mover com WASD e volta à busca.
+Se nada for encontrado em uma lista, **Novo** usa o texto digitado como título.
 
 ## Notas e contatos
 
@@ -125,6 +133,20 @@ conectada e o interruptor estiver ligado.
 Antes de desligar, aguarde `salvo` no rodapé ou selecione **Salvar agora** em
 Ajustes. Ao ligar novamente, o PDA restaura o app/documento em uso. Após perda
 completa de alimentação, confira a hora; dados salvos permanecem na flash.
+
+### Alarmes
+
+Em **Relógio → Alarmes**, crie com **Novo**, escreva a hora (`7`, `730` ou
+`07:30`) e marque os dias. Sem dia marcado, toca uma vez. O alarme toca por até
+cinco minutos com o PDA ligado, mesmo com a tela apagada.
+
+## Celular e relógio
+
+O app **Celular** liga o PDA ao Gadgetbridge e deixa notas, contatos, agenda e
+alarmes iguais no T-Deck, no celular e no Tempus. Teclas: `1`-`3` trocam de aba;
+em um aviso com resposta, basta começar a escrever; em Música, espaço toca ou
+pausa, `N` e `B` trocam a faixa. Numa chamada, a bola escolhe entre atender,
+silenciar e recusar; a conversa fica no celular. Veja [ECOSSISTEMA.md](ECOSSISTEMA.md).
 
 ## Cópia em SD
 

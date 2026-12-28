@@ -17,6 +17,7 @@ const AppInfo apps[] = {
 #ifdef PDA_CHAT
     {AppId::Chat, "Assistente", "Chat local experimental"},
 #endif
+    {AppId::Phone, "Celular", "Avisos, música e dados do ecossistema"},
 };
 const size_t appCount = sizeof(apps) / sizeof(apps[0]);
 }

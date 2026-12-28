@@ -7,7 +7,7 @@
 
 namespace pda {
 namespace limits {
-constexpr size_t notes = 32, contacts = 128, events = 128, sheets = 4, sketches = 8;
+constexpr size_t notes = 32, contacts = 128, events = 128, sheets = 4, sketches = 8, alarms = 16, links = 640;
 constexpr size_t noteBytes = 16384, cells = 512, cellBytes = 256;
 constexpr size_t snapshotBytes = 1400000;
 constexpr int columns = 26, rows = 100, sketchWidth = 288, sketchHeight = 128;
@@ -22,6 +22,26 @@ struct Appointment {
     int16_t reminderMinutes = -1;
     bool alerted = false;
     std::vector<std::string> draft;
+};
+struct Alarm {
+    uint32_t id = 0;
+    std::string label;
+    uint8_t hour = 7, minute = 0, days = 0; // Bit 0 = Monday; 0 rings once.
+    bool enabled = true;
+    int64_t at = 0; // Next ring in UTC; 0 = work it out again.
+};
+// Ties a local record to the shared one kept by the phone. A link whose record
+// is gone means "deleted here" until the phone confirms it.
+struct SyncLink {
+    char kind = 0; // n(ote), c(ontact), e(vent), a(larm)
+    uint32_t id = 0, print = 0; // print: content at the last agreement.
+    std::string uid, token;
+    bool locked = false; // Kept by the watch or a repeating event: read only here.
+};
+struct SyncState {
+    std::string library;
+    std::vector<SyncLink> links;
+    bool sound = true; // Beep for phone notifications.
 };
 struct Cell { uint16_t row = 0; uint8_t column = 0; std::string text; };
 struct Sheet {
@@ -62,6 +82,8 @@ struct State {
     std::vector<Note> notes;
     std::vector<Contact> contacts;
     std::vector<Appointment> appointments;
+    std::vector<Alarm> alarms;
+    SyncState sync;
     std::vector<Sheet> sheets;
     std::vector<Sketch> sketches;
     std::string calculator;

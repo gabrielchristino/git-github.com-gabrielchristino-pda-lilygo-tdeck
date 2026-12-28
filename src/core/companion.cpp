@@ -42,7 +42,7 @@ bool Companion::next(std::string &message) {
     message.swap(out_.front()); out_.pop_front(); return true;
 }
 void Companion::connected(uint32_t, int batteryPercent) {
-    out_.clear(); online_ = true; ++revision_; battery_ = batteryPercent; sentBattery_ = -2; finding_ = false;
+    out_.clear(); online_ = true; ++revision_; battery_ = batteryPercent; sentBattery_ = -2; finding_ = false; settingsSent_ = false;
     call_ = PhoneCall(); music_ = PhoneMusic(); sync_.connected();
     send(json::Object().put("t", "ver").put("fw", "PDA-OS").put("hw", "T-Deck").str());
     setBattery(batteryPercent);
@@ -117,6 +117,24 @@ void Companion::setTime(const json::Value &m) {
         system_->state.preferences.timezoneMinutes = int16_t(zone); system_->configure(); system_->changed(true);
     }
 }
+// Brightness, screen time and sound, which the phone shows and can change.
+void Companion::shareSettings() {
+    const auto &p = system_->state.preferences;
+    if (settingsSent_ && settings_.brightness == p.brightness && settings_.offSeconds == p.offSeconds && settings_.sound == p.sound) return;
+    settings_ = p; settingsSent_ = true;
+    send(json::Object().put("t", "cfg").put("light", int(p.brightness)).put("off", int(p.offSeconds)).put("sound", p.sound).str());
+}
+void Companion::setSettings(const json::Value &m) {
+    auto &p = system_->state.preferences; const Preferences before = p;
+    const int64_t light = m.integer("light", p.brightness), off = m.integer("off", p.offSeconds);
+    if (light >= 1 && light <= 16) p.brightness = uint8_t(light);
+    if (off >= 0 && off <= 7200) p.offSeconds = uint16_t(off);
+    if (m.has("sound")) p.sound = m.flag("sound");
+    if (p.offSeconds && p.dimSeconds > p.offSeconds) p.dimSeconds = p.offSeconds;
+    settingsSent_ = false; // The answer is what stayed, also when nothing changed.
+    if (before.brightness == p.brightness && before.offSeconds == p.offSeconds && before.sound == p.sound) return;
+    system_->configure(); system_->refreshed();
+}
 void Companion::receive(const std::string &message) {
     json::Value m; if (!online_ || !json::parse(message, m)) return;
     const std::string type = m.text("t"); std::vector<std::string> answers;
@@ -147,12 +165,14 @@ void Companion::receive(const std::string &message) {
         weather_.code = int(m.integer("code")); weather_.text = printable(m.text("txt")); weather_.place = printable(m.text("loc")); ++revision_;
     } else if (type == "time") setTime(m);
     else if (type == "phone") { phoneBattery_ = int(m.integer("bat", -1)); ++revision_; }
+    else if (type == "cfg") setSettings(m);
     else if (type == "find") {
         if (m.flag("n")) system_->ring("O celular está procurando o T-Deck."); else if (system_->timerAlertActive()) system_->dismissNotification();
     }
 }
 void Companion::tick(uint32_t now) {
     now_ = now; if (!online_) return;
+    shareSettings();
     for (size_t i = 0; i < sms_.size(); ++i) if (uint32_t(now - sms_[i].since) >= 120000) {
         box_.result(sms_[i].id, SmsMessage::Unknown);
         post("SMS", "SMS sem confirmação", "Para " + sms_[i].name + ". O celular não respondeu: confira antes de repetir."); sms_.erase(sms_.begin() + i--);

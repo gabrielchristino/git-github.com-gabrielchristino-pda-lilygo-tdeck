@@ -14,6 +14,11 @@ A conexão volta sozinha quando os dois ficam perto. **Novo código** desfaz a
 ligação com o celular anterior. O teclado Bluetooth do PDA é independente e pode
 ficar em uso ao mesmo tempo.
 
+No app, a lista de aparelhos abre primeiro; tocar em um abre a tela dele. A do T-Deck
+mostra bateria, última sincronização, notas, alarmes, contatos e o próximo evento, faz o
+T-Deck tocar para ser achado e muda brilho, tempo de tela e som. Com um aparelho só, o
+app abre direto na tela dele.
+
 ## O que é compartilhado
 
 | Dado | Onde fica no celular | Tempus | T-Deck |
@@ -77,6 +82,10 @@ da mais nova para a mais antiga, `{"t":"sms-msg","id":9,"tel":"...","me":false,"
 e termina com `{"t":"sms-end","ok":true}`, ou `ok:false` sem a permissão de ler SMS.
 Até a conexão cair, cada mensagem nova segue sozinha. O PDA não grava as conversas.
 Os textos vão com os emojis; o relógio continua recebendo a versão em letras.
+
+Ajustes: ao conectar e a cada mudança, o PDA manda `{"t":"cfg","light":12,"off":120,"sound":true}`
+(brilho de 1 a 16, segundos até a tela apagar com 0 para nunca, e som). O celular muda
+um ou mais com a mesma mensagem, e o PDA responde com o que ficou valendo.
 
 ## Testes
 

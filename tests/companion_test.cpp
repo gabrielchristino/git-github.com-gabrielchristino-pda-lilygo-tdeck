@@ -132,6 +132,16 @@ static void alarmTests() {
     r.sys.save(); System again; check(again.begin(&r.memory, &r.clock, 0) == LoadResult::Loaded && again.state.alarms.size() == 2 && again.state.alarms[1].at == r.sys.state.alarms[1].at, "alarms saved");
     check(alarmDays(0) == "Uma vez" && alarmDays(31) == "Segunda a sexta" && alarmDays(5) == "seg qua", "days");
 }
+static void settingsTests() {
+    Rig r; r.start(); r.step(1000); auto &p = r.sys.state.preferences;
+    auto m = r.last("cfg"); check(m.integer("light") == p.brightness && m.integer("off") == p.offSeconds && m.flag("sound") == p.sound, "settings told on connection");
+    r.step(2000); check(r.last("cfg").text("t").empty(), "told once");
+    r.say("{\"t\":\"cfg\",\"light\":5}"); r.step(1000); m = r.last("cfg"); check(p.brightness == 5 && p.offSeconds == 120 && p.sound && m.integer("light") == 5, "only the brightness");
+    r.say("{\"t\":\"cfg\",\"off\":20,\"sound\":false}"); r.step(1000); check(p.offSeconds == 20 && p.dimSeconds == 20 && !p.sound, "screen time and sound");
+    r.say("{\"t\":\"cfg\",\"light\":0,\"off\":99999}"); r.step(1000); m = r.last("cfg"); check(p.brightness == 5 && p.offSeconds == 20 && m.integer("light") == 5 && m.integer("off") == 20, "outside the limits: answers with what stayed");
+    r.say("{\"t\":\"cfg\",\"off\":0}"); check(p.offSeconds == 0, "screen always on"); std::vector<uint8_t> b; check(encodeSnapshot(r.sys.state, 1, b), "still valid");
+    r.step(1000); r.heard(); p.sound = true; r.step(1000); check(r.last("cfg").flag("sound"), "change made on the PDA");
+}
 static void phoneTests() {
     Rig r; r.start(); r.heard(); PhoneNotice banner;
     r.say("{\"t\":\"notify\",\"id\":5,\"src\":\"WhatsApp\",\"title\":\"Ana \xF0\x9F\x98\x80\",\"body\":\"Oi — tudo \xE2\x82\xAC""5\xF0\x9F\x91\x8D?\",\"reply\":true}");
@@ -185,4 +195,4 @@ static void phoneTests() {
     check(printable("oi \xF0\x9F\x91\x8D\xF0\x9F\x8F\xBD \xE2\x9D\xA4\xEF\xB8\x8F \xF0\x9F\xA4\xB7\xE2\x80\x8D\xE2\x99\x82\xEF\xB8\x8F") == "oi 👍 ❤ 🤷", "one drawing per emoji");
     r.phone.disconnected(); r.phone.dismiss(120); std::string x; check(!r.phone.next(x) && !r.phone.online(), "offline");
 }
-int main() { jsonTests(); secureTests(); alarmTests(); phoneTests(); syncTests(); printf("companion: %d verificacoes OK\n", checks); }
+int main() { jsonTests(); secureTests(); alarmTests(); settingsTests(); phoneTests(); syncTests(); printf("companion: %d verificacoes OK\n", checks); }

@@ -62,7 +62,8 @@ public:
 private:
     System *system_ = nullptr;
     SyncEngine sync_;
-    bool online_ = false, finding_ = false, banner_ = false;
+    bool online_ = false, finding_ = false, banner_ = false, settingsSent_ = false;
+    Preferences settings_; // The last ones the phone heard.
     uint32_t revision_ = 0, findingSince_ = 0;
     int battery_ = -1, sentBattery_ = -2, phoneBattery_ = -1;
     std::vector<PhoneNotice> notices_;
@@ -79,6 +80,8 @@ private:
     void insert(const PhoneNotice &notice);
     void smsResult(const json::Value &m);
     void setTime(const json::Value &m);
+    void shareSettings();
+    void setSettings(const json::Value &m);
 };
 // Characters the fonts can draw, emoji included; other scripts are dropped.
 std::string printable(const std::string &text);

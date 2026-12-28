@@ -301,7 +301,7 @@ void Workspace::tick() {
         checkpoint(); execute(command, argument);
     }
     // The phone changed the data behind this list.
-    if (revision_ != sys_.revision() && modal_ == Modal::None && (sys_.state.session.view == 0 || sys_.state.session.view == 2) && app_ != AppId::Map && app_ != AppId::Games) render();
+    if (revision_ != sys_.revision() && modal_ == Modal::None && (sys_.state.session.view == 0 || sys_.state.session.view == 2 || sys_.state.session.view == 7) && app_ != AppId::Map && app_ != AppId::Games) render();
     if (clockLabel_ && uint32_t(sys_.now() - lastClock_) >= 200) { lastClock_ = sys_.now(); refreshClock(); }
     if(mapCanvas_ && mapGpsRevision_!=maps::gps().revision) {
         mapGpsRevision_=maps::gps().revision;

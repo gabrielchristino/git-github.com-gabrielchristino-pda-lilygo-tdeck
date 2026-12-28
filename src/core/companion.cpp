@@ -167,7 +167,7 @@ void Companion::receive(const std::string &message) {
     else if (type == "phone") { phoneBattery_ = int(m.integer("bat", -1)); ++revision_; }
     else if (type == "cfg") setSettings(m);
     else if (type == "find") {
-        if (m.flag("n")) system_->ring("O celular está procurando o T-Deck."); else if (system_->timerAlertActive()) system_->dismissNotification();
+        if (m.flag("n")) system_->ring("O celular está procurando o T-Deck.", true); else if (system_->timerAlertActive()) system_->dismissNotification();
     }
 }
 void Companion::tick(uint32_t now) {

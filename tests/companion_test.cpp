@@ -157,6 +157,12 @@ static void phoneTests() {
     r.say("{\"t\":\"weather\",\"temp\":298,\"hi\":303,\"lo\":291,\"txt\":\"Sol\",\"code\":800}"); check(r.phone.weather().valid && r.phone.weather().temp == 25, "weather");
     r.say("{\"t\":\"time\",\"utc\":1798500000,\"tz\":-180}"); check(r.clock.epoch == 1798500000 && r.sys.state.preferences.timezoneMinutes == -180, "time");
     r.say("{\"t\":\"find\",\"n\":true}"); check(r.sys.timerAlertActive(), "find me"); r.say("{\"t\":\"find\",\"n\":false}"); check(!r.sys.timerAlertActive(), "found");
+    { Rig s; s.start(); auto &p = s.sys.state.preferences; p.sound = false; int &rung = s.clock.alerts;
+      s.sys.notify("x"); s.sys.ring("Alarme"); s.step(4000); check(!rung, "muted alarm stays quiet"); s.sys.dismissNotification();
+      s.say("{\"t\":\"find\",\"n\":true}"); check(rung == 1, "find rings while muted"); s.step(3000); check(rung == 3 && !p.sound, "keeps ringing, still muted");
+      s.sys.ring("Alarme"); s.step(3000); check(rung > 4, "an alarm does not hush it"); s.say("{\"t\":\"find\",\"n\":false}");
+      int before = rung; s.step(4000); s.sys.notify("x"); s.sys.ring("Alarme"); s.step(4000); check(rung == before, "muted again once found"); s.sys.dismissNotification();
+      s.say("{\"t\":\"find\",\"n\":true}"); s.step(302000); before = rung; s.sys.notify("x"); s.step(3000); check(rung == before, "muted again after five minutes"); }
     r.phone.findPhone(true); r.step(31000); check(!r.phone.finding() && !r.last("findPhone").flag("n"), "find stops");
     r.phone.setBattery(79); check(r.last("status").text("t").empty(), "small battery change"); r.phone.setBattery(70); check(r.last("status").integer("bat") == 70, "battery");
     // SMS: the phone's answer, a refusal, no answer and a lost link each end in one notice.

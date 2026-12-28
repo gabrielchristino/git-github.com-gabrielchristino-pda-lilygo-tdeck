@@ -59,9 +59,10 @@ void System::notify(const std::string &message) {
         if (!notification_.empty()) notification_ += "\n";
         notification_ += message;
     }
-    if (platform_ && state.preferences.sound) platform_->alert();
+    if (platform_ && (state.preferences.sound || loud_)) platform_->alert();
 }
-void System::ring(const std::string &message) {
+void System::ring(const std::string &message, bool loud) {
+    loud_ = loud || (loud_ && timerAlert_); // An alarm meanwhile does not hush the search.
     timerAlert_ = true;lastTimerAlert_ = ringingSince_ = now_;
     notify(message);
 }
@@ -108,7 +109,7 @@ void System::alarmsTick() {
     }
 }
 void System::dismissNotification() {
-    notification_.clear();timerAlert_ = false;
+    notification_.clear();timerAlert_ = loud_ = false;
     if(platform_) platform_->stopAlert();
 }
 bool System::exportData(std::string &message) { return platform_ && platform_->exportData(state, message); }
@@ -123,8 +124,8 @@ void System::tick(uint32_t now) {
         if (elapsed >= state.timerMs) { state.timerMs = 0; state.timerRunning = false; state.timerDeadline = 0; timerFinished(); changed(true); }
         else state.timerMs -= elapsed;
     }
-    if(timerAlert_ && uint32_t(now-ringingSince_)>=300000) timerAlert_=false;
-    if(timerAlert_ && state.preferences.sound && platform_ && uint32_t(now-lastTimerAlert_)>=1500) {
+    if(timerAlert_ && uint32_t(now-ringingSince_)>=300000) timerAlert_=loud_=false;
+    if(timerAlert_ && (state.preferences.sound || loud_) && platform_ && uint32_t(now-lastTimerAlert_)>=1500) {
         lastTimerAlert_=now;platform_->alert();
     }
     if ((state.stopwatchRunning || state.timerRunning) && uint32_t(now - lastRuntimeSave_) >= 5000) {

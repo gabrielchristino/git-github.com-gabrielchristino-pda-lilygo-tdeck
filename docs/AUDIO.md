@@ -2,6 +2,7 @@
 
 Timers concluídos e avisos da agenda usam `System::notify`, que respeita
 **Ajustes → Som**. Com som desligado, a notificação visual continua disponível.
+Só o **Localizar T-Deck** do celular toca mesmo assim, sem mudar a preferência.
 As teclas e a navegação não emitem cliques. Para testar a mesma saída dos
 alertas, use **Ajustes → Testar som** com **Som: ligado**.
 

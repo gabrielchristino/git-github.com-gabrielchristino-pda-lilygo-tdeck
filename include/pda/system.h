@@ -34,7 +34,8 @@ public:
     // Short sound without a message.
     void chime() { if (platform_ && state.preferences.sound) platform_->alert(); }
     // Like notify, repeating the sound until dismissed (five minutes at most).
-    void ring(const std::string &message);
+    // loud ignores the sound preference: someone is looking for the device.
+    void ring(const std::string &message, bool loud = false);
     // Records kept by the watch or the phone alone cannot be changed here.
     bool locked(uint32_t id) const;
     // Data replaced by the phone: open lists show it again.
@@ -48,7 +49,7 @@ private:
     bool dirty_ = false, urgent_ = false;
     uint32_t now_ = 0, previous_ = 0, firstDirty_ = 0, lastEdit_ = 0, lastAttempt_ = 0, lastRuntimeSave_ = 0, lastReminder_ = 0;
     std::string notification_;
-    bool timerAlert_ = false;
+    bool timerAlert_ = false, loud_ = false;
     uint32_t lastTimerAlert_ = 0, ringingSince_ = 0, revision_ = 0;
     int zone_ = 0;
     uint32_t timerRevision_ = 0;

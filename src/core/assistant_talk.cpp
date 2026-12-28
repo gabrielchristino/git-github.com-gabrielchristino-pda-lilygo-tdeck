@@ -200,7 +200,7 @@ std::string Assistant::openTalk(const Tokens &t) {
     static const struct { const char *names; AppId id; } names[] = {
         {"agenda", AppId::Agenda}, {"calendario", AppId::Calendar}, {"nota notas anotacoes", AppId::Notes}, {"desenho desenhos desenhar", AppId::Draw}, {"relogio cronometro alarmes alarme despertador", AppId::Clock},
         {"contatos contato", AppId::Contacts}, {"calculadora", AppId::Calculator}, {"planilha planilhas", AppId::Sheet}, {"diagnostico", AppId::InputTest}, {"ajustes ajuste configuracoes configuracao", AppId::Settings},
-        {"jogos jogo jogar", AppId::Games}, {"mapa mapas gps", AppId::Map}, {"bluetooth", AppId::Bluetooth}, {"celular telefone", AppId::Phone}};
+        {"jogos jogo jogar", AppId::Games}, {"mapa mapas gps", AppId::Map}, {"bluetooth", AppId::Bluetooth}, {"celular telefone", AppId::Phone}, {"sms mensagens", AppId::Sms}};
     if (!host_ || !(has(t, "abre abra abrir vai ir entra entrar inicia jogar desenhar ver mostra") || t.size() == 1)) return "";
     for (const auto &n : names) if (has(t, n.names)) {
         const std::string words = std::string("abre abra abrir vai ir entra entrar inicia app aplicativo programa tela ") + n.names;

@@ -22,6 +22,11 @@ public:
     void openDocument(uint32_t id);
     void quickNote(const std::string &text);
     bool takeHomeRequest() { const bool requested=homeRequested_; homeRequested_=false; return requested; }
+    // The text field being written, where an emoji makes sense; or nullptr.
+    lv_obj_t *emojiField() const;
+    void insertText(const std::string &text) { insert(text); markSession(); }
+    bool takeEmojiRequest() { const bool requested = emojiRequested_; emojiRequested_ = false; return requested; }
+    bool takeDiagnosticRequest() { const bool requested = diagnosticRequested_; diagnosticRequested_ = false; return requested; }
 private:
     enum class Command {
         None, NewItem, OpenItem, BackList, SaveForm, DeleteItem, ConfirmYes, Cancel,
@@ -32,7 +37,7 @@ private:
         GameSelect, GameMenu, GameNew, GameHelp, GameHelpTab, GameWarehouseLevel, GameSpecial, GameCell,
         MapZoomIn, MapZoomOut, MapGps, MapReset, MapMenu, MapLabels, MapHelp, MapHome,
         MapSearch, MapFind, MapResult, MapSearchBack, MapAddressResult,
-        Alarms, AlarmDay, AlarmOn
+        Alarms, AlarmDay, AlarmOn, Emoji, Diagnostic
     };
     enum class Modal { None, Message, ConfirmDelete, ConfirmClear, ConfirmInitialize, Symbols, Notification, ConfirmGameReset, ConfirmWarehouseLevel };
     enum class Form { None, Note, Contact, Event, Cell, Rename, Clock, Timer, Settings, Calculator, Alarm };
@@ -88,6 +93,7 @@ private:
     uint32_t lastGameStep_ = 0;
     bool touchDrawing_ = false;
     bool contentFocus_ = true;
+    bool emojiRequested_ = false, diagnosticRequested_ = false;
     bool cursorNavigation_ = false, searchEditing_ = true;
     struct ButtonTag { Command command; int argument; };
     std::deque<ButtonTag> tags_;

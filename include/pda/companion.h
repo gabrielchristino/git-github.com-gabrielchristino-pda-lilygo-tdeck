@@ -1,4 +1,5 @@
 #pragma once
+#include "pda/messages.h"
 #include "pda/sync.h"
 #include <deque>
 namespace pda {
@@ -46,6 +47,12 @@ public:
     bool reply(int64_t id, const std::string &text);
     // The phone answers with the result, which becomes a notice.
     bool sendSms(const std::string &name, const std::string &number, const std::string &text);
+    // The phone's SMS conversations, asked for when the app opens and then kept up to date.
+    enum class SmsAccess { None, Loading, Ready, Denied };
+    void openSms();
+    SmsAccess smsAccess() const { return smsAccess_; }
+    const SmsBox &smsBox() const { return box_; }
+    void readSms(const std::string &number) { box_.read(number); }
     void post(const std::string &app, const std::string &title, const std::string &text);
     void musicCommand(const char *name); // play, pause, next, previous, volumeup, volumedown
     void findPhone(bool on);
@@ -64,6 +71,7 @@ private:
     std::deque<std::string> out_;
     struct Sms { int64_t id; std::string name; uint32_t since; };
     std::vector<Sms> sms_;
+    SmsBox box_; SmsAccess smsAccess_ = SmsAccess::None;
     int64_t nextLocal_ = PhoneNotice::localNotice, nextSms_ = 1;
     uint32_t now_ = 0;
     void send(const std::string &message);
@@ -72,6 +80,6 @@ private:
     void smsResult(const json::Value &m);
     void setTime(const json::Value &m);
 };
-// Characters the fonts can draw; emoji and other scripts are dropped.
+// Characters the fonts can draw, emoji included; other scripts are dropped.
 std::string printable(const std::string &text);
 }

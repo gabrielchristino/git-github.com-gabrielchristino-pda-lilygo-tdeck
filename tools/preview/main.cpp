@@ -1,4 +1,7 @@
 #include "pda/shell.h"
+#include "pda/emoji_font.h"
+#include <fstream>
+#include <iterator>
 #include "pda/more_games.h"
 #include "pda/expression.h"
 #include "pda/datetime.h"
@@ -154,7 +157,10 @@ static void fontReferenceCaptures() {
 }
 #include "phone_test.h"
 int main() {
-    lv_init(); auditGameCorpus(); static lv_color_t pixels[320*40]; static lv_disp_draw_buf_t buffer;
+    lv_init();
+    static std::vector<uint8_t> emojiData; { std::ifstream file(PDA_EMOJI_PATH,std::ios::binary); emojiData.assign(std::istreambuf_iterator<char>(file),{}); }
+    require(pda_emoji_begin(emojiData.data(),emojiData.size())&&pda_emoji_pages()==6,"emoji load");
+    auditGameCorpus(); static lv_color_t pixels[320*40]; static lv_disp_draw_buf_t buffer;
     lv_disp_draw_buf_init(&buffer,pixels,nullptr,320*40);
     static lv_disp_drv_t display; lv_disp_drv_init(&display); display.hor_res=320; display.ver_res=240;
     display.draw_buf=&buffer; display.flush_cb=flush; lv_disp_drv_register(&display);
@@ -188,7 +194,7 @@ int main() {
     require(system.state.notes[0].text.find("wasd$")!=std::string::npos,"text mode preserves all WASD letters and literal dollar");
     input(pda::Action::ToggleNavigation); input(pda::Action::Activate,0,0,13);
     require(!system.state.session.editing,"Enter exits multiline cursor mode without inserting newline");
-    type("ww"); input(pda::Action::Activate,0,0,13); // Title, then Symbols.
+    type("wwa"); input(pda::Action::Activate,0,0,13); // Title, emoji, then Symbols.
     type("sdw"); input(pda::Action::Activate,0,0,13); // Row down, right, row up -> digit 1.
     require(system.state.session.editing && system.state.notes[0].text.find('1')!=std::string::npos,"symbol palette supports WASD rows and Enter without ball or touch");
     launch("contatos"); click("Novo"); fill(0,"Ana"); fill(1,"+55 11 99999-0000"); fill(2,"ana@example.com"); click("Salvar");

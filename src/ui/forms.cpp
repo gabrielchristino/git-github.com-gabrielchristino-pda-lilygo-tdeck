@@ -83,11 +83,13 @@ void Workspace::editor(Form form, bool restoreDraft) {
         v.draft = values; v.field = form == Form::Note ? 1 : 0; v.caret = 0; v.editing = true;
     }
     v.view = 1; v.form = uint8_t(form);
-    style::primary(button(body_, "Salvar", 0, 0, 70, Command::SaveForm));
-    button(body_, "Símbolos", 76, 0, 80, Command::Symbols);
+    const bool note = form == Form::Note; // One more button: the emoji.
+    style::primary(button(body_, "Salvar", 0, 0, note ? 60 : 70, Command::SaveForm));
+    button(body_, "Símbolos", note ? 64 : 76, 0, note ? 76 : 80, Command::Symbols);
+    if (note) button(body_, "😀", 144, 0, 34, Command::Emoji);
     if (form == Form::Note || form == Form::Contact || form == Form::Event || form == Form::Rename || form == Form::Alarm)
-        button(body_, "Excluir", 162, 0, 70, Command::DeleteItem);
-    if (form == Form::Note) button(body_, "Lista", 238, 0, 70, Command::BackList);
+        button(body_, "Excluir", note ? 182 : 162, 0, note ? 62 : 70, Command::DeleteItem);
+    if (form == Form::Note) button(body_, "Lista", 248, 0, 60, Command::BackList);
     if (form == Form::Alarm) { auto *on = button(body_, v.draft[3] == "1" ? "Ligado" : "Desligado", 238, 0, 70, Command::AlarmOn); style::chosen(on, v.draft[3] == "1"); }
     formFields(names, v.draft, multiline);
     if (form == Form::Alarm) alarmButtons();

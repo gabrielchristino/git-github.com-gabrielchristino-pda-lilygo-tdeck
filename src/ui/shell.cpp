@@ -48,10 +48,11 @@ void Shell::begin(bool touchReady, System &system) {
     else showHome();
 }
 void Shell::showApp(const AppInfo &app) {
+    emojiColons_ = false; closeEmoji();
 #ifdef PDA_CHAT
     leaveChat();
 #endif
-    leavePhone();
+    leavePhone(); leaveSms();
     if (remote_.enable && current_ && current_->id == AppId::Bluetooth) remote_.enable(false);
     remoteStatus_ = nullptr;
     current_ = &app; diagnostic_ = nullptr; lv_label_set_text(title_, app.name);
@@ -69,11 +70,11 @@ void Shell::showApp(const AppInfo &app) {
     }
     else
 #endif
-    if (app.id == AppId::Phone) {
+    if (app.id == AppId::Phone || app.id == AppId::Sms) {
         workspace_->leave(); lv_group_remove_all_objs(focus_); lv_obj_clean(body_);
         // Like the chat, never the app of a saved session.
         if (!session.home) { session.home = true; system_->changed(true); }
-        enterPhone();
+        if (app.id == AppId::Sms) enterSms(); else enterPhone();
     }
     else if (app.id == AppId::Bluetooth) {
         workspace_->leave(); lv_group_remove_all_objs(focus_); lv_obj_clean(body_);
@@ -111,11 +112,13 @@ void Shell::showApp(const AppInfo &app) {
 void Shell::backClicked(lv_event_t *event) { static_cast<Shell *>(lv_event_get_user_data(event))->pendingBack_ = true; }
 // One consistent gesture: close a dialog, leave a document, then reach the home.
 void Shell::goBack() {
+    if (emoji_) { closeEmoji(); return; }
     if (!current_) { handleHome({Action::Home, 0, 0, 0}); return; }
 #ifdef PDA_CHAT
     if (current_->id == AppId::Chat) { pendingHome_ = true; return; }
 #endif
     if (phoneOpen()) { if (!phoneBack()) pendingHome_ = true; return; }
+    if (smsOpen()) { if (!smsBack()) pendingHome_ = true; return; }
     if (current_->id == AppId::Bluetooth) {
         if (remoteManaging_) handleRemotePeers({Action::Home, 0, 0, 0}); else pendingHome_ = true;
         return;
@@ -134,6 +137,8 @@ void Shell::handle(const InputEvent &input) {
     // Notifications consume input before an app can forward it to a remote host.
     if (alert_) { if (event.action == Action::Activate || event.action == Action::Home || event.action == Action::Backspace) system_->dismissNotification(); return; }
     if (call_) { handleCall(event); return; }
+    if (emoji_) { handleEmoji(event); return; }
+    if (emojiShortcut(event)) return;
 #ifdef PDA_CHAT
     if (current_ && current_->id == AppId::Chat) {
         if (event.action == Action::Home) pendingHome_ = true;
@@ -154,6 +159,7 @@ void Shell::handle(const InputEvent &input) {
     }
     if (event.action == Action::Home) { goBack(); return; }
     if (phoneOpen()) { handlePhone(event); return; }
+    if (smsOpen()) { handleSms(event); return; }
     if (current_) {
         if (diagnostic_) {
             if (event.character >= '1' && event.character <= '3') selectDiagnostic(event.character - '1');
@@ -239,13 +245,14 @@ void Shell::tick() {
     if (pendingBack_) { pendingBack_ = false; if (!alert_ && !call_) goBack(); }
     if (pendingHome_) { pendingHome_ = false; pendingItem_ = -1; if (current_) { showHome(); system_->save(); } }
     else if (pendingItem_ >= 0) { const int item = pendingItem_; pendingItem_ = -1; if (!current_) openHomeItem(size_t(item)); }
-    tickOverlays();
+    tickOverlays(); tickEmoji();
 #ifdef PDA_CHAT
     morningSummary();
     if (current_ && current_->id == AppId::Chat) tickChat();
     else
 #endif
     if (phoneOpen()) tickPhone();
+    else if (smsOpen()) tickSms();
     else
     if (current_ && current_->id == AppId::Bluetooth) {
         tickRemotePeers();
@@ -256,6 +263,8 @@ void Shell::tick() {
         workspace_->tick();
         const bool full=current_ && (current_->id==AppId::Map || (current_->id==AppId::Games && system_->state.session.document>=1 && system_->state.session.document<=games::count));
         if(full!=immersive_) layout(full);
+        if (workspace_->takeEmojiRequest()) openEmoji();
+        if (workspace_->takeDiagnosticRequest()) for (size_t i = 0; i < appCount; ++i) if (apps[i].id == AppId::InputTest) { showApp(apps[i]); return; }
         if(workspace_->takeHomeRequest()) { showHome(); system_->save(); }
     } else if (!current_) refreshHome();
     if (system_->notification().empty() && alert_) { lv_obj_del(alert_); alert_ = nullptr; }

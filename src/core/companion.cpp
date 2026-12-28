@@ -1,8 +1,9 @@
 #include "pda/companion.h"
+#include "pda/emoji.h"
 #include <algorithm>
 namespace pda {
 std::string printable(const std::string &text) {
-    std::string out; bool space = false;
+    std::string out; bool space = false, joined = false;
     for (size_t i = 0; i < text.size();) {
         const uint8_t c = uint8_t(text[i]); size_t n = c < 0x80 ? 1 : c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC0 ? 2 : 1;
         n = std::min(n, text.size() - i);
@@ -19,9 +20,12 @@ std::string printable(const std::string &text) {
         case 0x2192: swap = "->"; break;
         case 0x202F: case 0x2009: case 0x2007: case 0x2003: case 0x2002: case '\t': swap = " "; break;
         }
+        // One drawing per emoji: no skin tone, variation or gender sign.
+        const bool gender = joined && (code == 0x2640 || code == 0x2642); joined = code == 0x200D || (joined && emoji::mark(code));
+        if (emoji::mark(code) || gender) { i += n; continue; }
         if (swap) out += swap;
         else if (code == '\n' || (code >= 32 && code < 127) || (code >= 160 && code < 256 && code != 0xAD) || code == 0x2013 || code == 0x2014 ||
-            code == 0x2018 || code == 0x2019 || code == 0x201C || code == 0x201D || code == 0x2022 || code == 0x2026) out.append(text, i, n);
+            code == 0x2018 || code == 0x2019 || code == 0x201C || code == 0x201D || code == 0x2022 || code == 0x2026 || emoji::picture(code)) out.append(text, i, n);
         else space = true;
         i += n;
     }
@@ -42,10 +46,11 @@ void Companion::connected(uint32_t, int batteryPercent) {
     call_ = PhoneCall(); music_ = PhoneMusic(); sync_.connected();
     send(json::Object().put("t", "ver").put("fw", "PDA-OS").put("hw", "T-Deck").str());
     setBattery(batteryPercent);
+    if (smsAccess_ != SmsAccess::None) openSms();
 }
 void Companion::disconnected() {
     if (!online_) return;
-    for (const auto &x : sms_) post("SMS", "SMS sem confirmação", "Para " + x.name + ". A conexão caiu: confira no celular antes de repetir.");
+    for (const auto &x : sms_) { box_.result(x.id, SmsMessage::Unknown); post("SMS", "SMS sem confirmação", "Para " + x.name + ". A conexão caiu: confira no celular antes de repetir."); }
     sms_.clear(); online_ = false; finding_ = false; out_.clear(); call_ = PhoneCall(); music_ = PhoneMusic(); sync_.connected(); ++revision_;
 }
 void Companion::setBattery(int percent) {
@@ -84,19 +89,24 @@ void Companion::post(const std::string &app, const std::string &title, const std
     PhoneNotice x; x.id = nextLocal_--; x.at = system_->clockValid() ? system_->utc() : 0; x.app = app; x.title = title; x.text = text; insert(x);
 }
 bool Companion::sendSms(const std::string &name, const std::string &number, const std::string &text) {
-    std::string digits; for (const char c : number) if ((c >= '0' && c <= '9') || (c == '+' && digits.empty())) digits += c;
-    if (!online_ || digits.size() < 3 || digits.size() > 16 || text.empty() || text.size() > 480 || sms_.size() >= 8) return false;
-    sms_.push_back({nextSms_, name, now_});
+    const std::string digits = phoneDigits(number);
+    if (!online_ || digits.empty() || text.empty() || text.size() > 480 || sms_.size() >= 8) return false;
+    sms_.push_back({nextSms_, name, now_}); box_.sending(nextSms_, digits, printable(text), system_->clockValid() ? system_->utc() : 0); ++revision_;
     send(json::Object().put("t", "sms").put("n", nextSms_++).put("tel", digits).put("msg", text).str()); return true;
 }
 void Companion::smsResult(const json::Value &m) {
     for (size_t i = 0; i < sms_.size(); ++i) if (sms_[i].id == m.integer("n")) {
         const std::string name = sms_[i].name, why = m.text("why"); sms_.erase(sms_.begin() + i);
+        box_.result(m.integer("n"), m.flag("ok") ? SmsMessage::Sent : why == "unknown" ? SmsMessage::Unknown : SmsMessage::Failed);
         if (m.flag("ok")) post("SMS", "SMS enviado", "Para " + name + ".");
         else post("SMS", "SMS não enviado", "Para " + name + ". " + (why == "permission" ? "Falta permitir o envio de SMS: no app do celular, abra o T-Deck e toque em Permitir." :
             why == "number" ? "O celular não aceitou o número." : why == "unknown" ? "O celular não informou se saiu. Confira antes de repetir." : "Confira o sinal e o chip do celular."));
         return;
     }
+}
+void Companion::openSms() {
+    if (!online_ && smsAccess_ != SmsAccess::None) return;
+    smsAccess_ = SmsAccess::Loading; ++revision_; send(json::Object().put("t", "sms-get").str());
 }
 void Companion::setTime(const json::Value &m) {
     const int64_t utc = m.integer("utc"), zone = m.integer("tz", 10000);
@@ -113,6 +123,10 @@ void Companion::receive(const std::string &message) {
     if (sync_.receive(m, answers)) { for (const auto &x : answers) send(x); ++revision_; return; }
     if (type == "notify") notify(m);
     else if (type == "sms") smsResult(m);
+    else if (type == "sms-msg") {
+        SmsMessage x; x.id = m.integer("id"); x.at = m.integer("at"); x.state = m.flag("me") ? SmsMessage::Sent : SmsMessage::Received; x.text = printable(m.text("msg"));
+        const std::string number = m.text("tel"); if (x.id > 0 && !number.empty() && number.size() <= 64) { box_.add(number, x, m.flag("new")); ++revision_; }
+    } else if (type == "sms-end") { smsAccess_ = m.flag("ok") ? SmsAccess::Ready : SmsAccess::Denied; ++revision_; }
     else if (type == "notify-") {
         const int64_t id = m.integer("id");
         notices_.erase(std::remove_if(notices_.begin(), notices_.end(), [&](const PhoneNotice &x) { return x.id == id; }), notices_.end());
@@ -140,6 +154,7 @@ void Companion::receive(const std::string &message) {
 void Companion::tick(uint32_t now) {
     now_ = now; if (!online_) return;
     for (size_t i = 0; i < sms_.size(); ++i) if (uint32_t(now - sms_[i].since) >= 120000) {
+        box_.result(sms_[i].id, SmsMessage::Unknown);
         post("SMS", "SMS sem confirmação", "Para " + sms_[i].name + ". O celular não respondeu: confira antes de repetir."); sms_.erase(sms_.begin() + i--);
     }
     std::vector<std::string> lists; sync_.tick(now, lists); for (const auto &x : lists) send(x);

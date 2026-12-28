@@ -18,7 +18,8 @@ implementa os aplicativos pessoais e persistência na flash interna.
 | Calculadora | + - * /, parênteses, sinais e decimais |
 | Planilha | A1:Z100, até 512 células preenchidas por arquivo e fórmulas |
 | Ajustes | Brilho, tela por inatividade, som, salvamento e exportação para SD |
-| Diagnóstico | Abas de bateria (tensão, carga estimada, mínimo/máximo), GPS e entradas (bola, teclado e touch) |
+| SMS | Conversas do celular e mensagens novas para os contatos sincronizados, com emojis |
+| Diagnóstico | Em Ajustes ou pela busca: abas de bateria (tensão, carga estimada, mínimo/máximo), GPS e entradas (bola, teclado e touch) |
 | Jogos | 10 jogos: 2048, Sokoban, Campo Minado, Sudoku, Forca, Batalha Naval, Cobrinha, Senha Secreta, Caça-palavras e Masmorra; tela cheia, partidas persistentes e 384 palavras em 24 temas |
 | Mapa | Marginal Pinheiros e entorno da Zona Sul; vetores offline, busca de rua e número aproximado, zoom, movimento, nomes e GPS quando válido |
 | Bluetooth | Teclado e mouse BLE com até três aparelhos conectados; envio somente ao destino escolhido; painel touch com modificadores, atalhos, setas, F1–F12 e símbolos ASCII; alternância validada entre PC, notebook e celular |

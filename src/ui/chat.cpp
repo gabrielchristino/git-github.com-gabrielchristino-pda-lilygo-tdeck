@@ -1,6 +1,7 @@
 #ifdef PDA_CHAT
 #include "pda/shell.h"
 #include "pda/ui_style.h"
+#include "pda/ui_common.h"
 #include "pda/datetime.h"
 #include <cstring>
 #include <cstdio>
@@ -46,54 +47,22 @@ void Shell::buildChat() {
     lv_obj_set_style_pad_all(chatLog_,3,0); lv_obj_set_style_pad_row(chatLog_,6,0);
     lv_obj_set_scroll_dir(chatLog_,LV_DIR_VER);
     lv_obj_set_scrollbar_mode(chatLog_,LV_SCROLLBAR_MODE_AUTO);
-    chatInput_=lv_textarea_create(body_); lv_obj_set_pos(chatInput_,0,150); lv_obj_set_size(chatInput_,236,32); lv_obj_set_style_radius(chatInput_,16,0);
-    lv_textarea_set_one_line(chatInput_,true); lv_textarea_set_max_length(chatInput_,chatLimit);
-    lv_textarea_set_placeholder_text(chatInput_,"Mensagem");
-    lv_obj_set_style_pad_hor(chatInput_,12,0); lv_obj_set_style_pad_ver(chatInput_,5,0); lv_obj_set_style_text_font(chatInput_,&pda_font,0);
-    for (lv_style_selector_t state : {lv_style_selector_t(0),lv_style_selector_t(LV_STATE_FOCUSED),lv_style_selector_t(LV_STATE_EDITED)}) {
-        lv_obj_set_style_bg_color(chatInput_,lv_color_hex(style::surface),state);
-        lv_obj_set_style_text_color(chatInput_,lv_color_hex(style::ink),state);
-        lv_obj_set_style_border_color(chatInput_,lv_color_hex(style::accent()),state);
-        lv_obj_set_style_outline_width(chatInput_,0,state);
-    }
-    lv_obj_set_style_bg_color(chatInput_,lv_color_hex(style::accent()),LV_PART_CURSOR);
-    lv_obj_set_scrollbar_mode(chatInput_,LV_SCROLLBAR_MODE_OFF);
+    chatInput_=ui::messageField(body_,0,150,200,chatLimit,"Mensagem");
     lv_textarea_set_text(chatInput_,chatDraft_.c_str());
     lv_group_add_obj(focus_,chatInput_); lv_group_focus_obj(chatInput_);
     lv_obj_add_state(chatInput_,LV_STATE_EDITED);
     button("Enviar",242,150,66,false);
+    auto *faces=lv_btn_create(body_); style::button(faces); lv_obj_set_pos(faces,204,150); lv_obj_set_size(faces,34,32);
+    lv_obj_set_user_data(faces,reinterpret_cast<void *>(uintptr_t(unsigned(PhoneAct::Emoji)<<16))); lv_obj_add_event_cb(faces,phoneClicked,LV_EVENT_CLICKED,this);
+    auto *face=lv_label_create(faces); lv_label_set_text(face,"😀"); lv_obj_center(face);
     if (chatMessages_.empty()) chatMessages_.push_back({false,welcome});
     renderChatMessages();
-    lv_label_set_text(footer_,"Enter: enviar  •  Shift+$: limpar  •  Segure a bola: início");
+    lv_label_set_text(footer_,"Enter: enviar  •  ::  emojis  •  Shift+$: limpar");
 }
 void Shell::renderChatMessages() {
     lv_obj_clean(chatLog_);
-    int y=0;
-    for (const auto &message:chatMessages_) {
-        auto *bubble=lv_obj_create(chatLog_); lv_obj_remove_style_all(bubble);
-        lv_obj_set_pos(bubble,0,y);
-        lv_obj_set_width(bubble,270); lv_obj_set_height(bubble,LV_SIZE_CONTENT);
-        lv_obj_set_style_pad_all(bubble,6,0); lv_obj_set_style_radius(bubble,11,0);
-        lv_obj_set_style_bg_opa(bubble,LV_OPA_COVER,0);
-        lv_obj_set_style_bg_color(bubble,lv_color_hex(message.user?style::accent():style::surface),0);
-        lv_obj_clear_flag(bubble,LV_OBJ_FLAG_SCROLLABLE);
-        // Bubbles hug short messages and align right for the user.
-        lv_point_t size; lv_txt_get_size(&size,message.text.c_str(),&pda_font,0,0,244,LV_TEXT_FLAG_NONE);
-        const int width=size.x+2; lv_obj_set_width(bubble,width+20); lv_obj_set_style_pad_hor(bubble,10,0);
-        lv_obj_set_x(bubble,message.user?298-width-20:0);
-        auto *label=lv_label_create(bubble); lv_obj_set_width(label,width);
-        lv_label_set_long_mode(label,LV_LABEL_LONG_WRAP);
-        lv_obj_set_style_text_font(label,&pda_font,0);
-        lv_obj_set_style_text_color(label,lv_color_hex(message.user?style::onSelected:style::ink),0);
-        lv_label_set_text(label,message.text.c_str());
-        lv_obj_update_layout(bubble);y+=lv_obj_get_height(bubble)+6;
-    }
-    lv_obj_update_layout(chatLog_);
-    // An answer taller than the screen starts at its first line.
-    if (auto *last=lv_obj_get_child(chatLog_,-1)) {
-        if (lv_obj_get_height(last)>lv_obj_get_content_height(chatLog_)) lv_obj_scroll_to_y(chatLog_,lv_obj_get_y(last),LV_ANIM_OFF);
-        else lv_obj_scroll_to_view(last,LV_ANIM_OFF);
-    }
+    int y=0; for (const auto &message:chatMessages_) y=ui::bubble(chatLog_,message.text,message.user,y);
+    ui::showLast(chatLog_);
 }
 std::string Shell::chatResponse(const char *text) {
     int label=0;

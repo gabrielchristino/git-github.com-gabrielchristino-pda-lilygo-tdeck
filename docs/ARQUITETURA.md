@@ -139,6 +139,7 @@ como prontas.
 - [LVGL e entradas](https://docs.lvgl.io/8.3/overview/indev.html).
 - [littlefs e recuperação após falta de energia](https://github.com/littlefs-project/littlefs).
 - [Fonte Noto Sans e licença local](../licenses/NotoSans-OFL.txt).
+- [Noto Color Emoji](../licenses/NotoColorEmoji-OFL.txt), em `data/ui/emoji.bin`, gerado por `tools/generate_emoji.py`.
 - [Registro de validação](../VALIDACAO.md).
 
 ## Assistente e serviços locais

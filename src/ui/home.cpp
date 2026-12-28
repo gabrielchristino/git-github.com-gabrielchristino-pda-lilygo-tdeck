@@ -9,6 +9,8 @@
 namespace pda {
 namespace {
 constexpr int homeTopY = 24, searchLimit = 80;
+// Diagnostics opens from the settings and the search: the other apps fill the grid.
+bool onHome(const AppInfo &app) { return app.id != AppId::InputTest; }
 lv_obj_t *text(lv_obj_t *parent, const std::string &value, const lv_font_t *font, int x, int y, int width, uint32_t color) {
     auto *label = lv_label_create(parent); lv_obj_set_pos(label, x, y); lv_obj_set_size(label, width, font->line_height);
     lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
@@ -78,9 +80,11 @@ void Shell::buildHome() {
     homeTitle_ = text(info, "", &pda_font_bold, 9, 3, 146, 0xFFFFFF);
     homeWhen_ = text(info, "", &pda_font_small, 9, 22, 146, 0xD5DCF5);
     // Every app fits on one screen: five columns by three rows.
+    size_t place = 0;
     for (size_t i = 0; i < appCount; ++i) {
+        if (!onHome(apps[i])) continue;
         auto *tile = lv_btn_create(body_); lv_obj_remove_style_all(tile);
-        lv_obj_set_pos(tile, int(i % 5) * 64, 46 + int(i / 5) * 56); lv_obj_set_size(tile, 64, 55);
+        lv_obj_set_pos(tile, int(place % 5) * 64, 46 + int(place / 5) * 56); lv_obj_set_size(tile, 64, 55);
         lv_obj_set_style_radius(tile, 10, 0); lv_obj_set_style_bg_color(tile, lv_color_white(), 0);
         lv_obj_set_style_bg_opa(tile, 64, LV_STATE_FOCUSED); lv_obj_set_style_bg_opa(tile, 110, LV_STATE_PRESSED);
         lv_obj_set_style_border_color(tile, lv_color_white(), 0);
@@ -99,11 +103,11 @@ void Shell::buildHome() {
             lv_obj_set_style_text_align(badge, LV_TEXT_ALIGN_CENTER, 0);
             lv_obj_align(badge, LV_ALIGN_TOP_MID, 17, 0); lv_obj_add_flag(badge, LV_OBJ_FLAG_HIDDEN);
         }
-        addHomeItem(HomeItem::App, tile, &apps[i], 0);
+        addHomeItem(HomeItem::App, tile, &apps[i], 0); ++place;
     }
     addHomeItem(HomeItem::Info, info, nullptr, 0);
     lv_obj_update_layout(body_);
-    if (homeSelected_ >= appCount) homeSelected_ = 0;
+    if (homeSelected_ >= place) homeSelected_ = 0;
     selectHome(homeSelected_); refreshHome();
 }
 void Shell::refreshHome() {
@@ -202,7 +206,7 @@ void Shell::openHomeItem(size_t index) {
     auto open = [&](AppId id) { for (size_t i = 0; i < appCount; ++i) if (apps[i].id == id) { showApp(apps[i]); return; } };
     search_.clear();
     switch (item.kind) {
-    case HomeItem::App: homeSelected_ = size_t(item.app - apps); showApp(*item.app); break;
+    case HomeItem::App: homeSelected_ = onHome(*item.app) ? size_t(std::count_if(apps, item.app, onHome)) : 0; showApp(*item.app); break;
     case HomeItem::Info: open(homeTarget_); if (homeTargetId_) workspace_->openDocument(homeTargetId_); break;
     case HomeItem::Note: open(AppId::Notes); workspace_->openDocument(item.id); break;
     case HomeItem::Contact: open(AppId::Contacts); workspace_->openDocument(item.id); break;

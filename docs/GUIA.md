@@ -71,6 +71,14 @@ Composição opcional de pares: `_-` → `=`, `(+` → `[`, `+)` → `]`, `(-` �
 `-)` → `>`, `_#` → `^`, `_/` → barra invertida, `-/` → `%`.
 Use Ajustes para desligar se quiser escrever os pares literalmente.
 
+### Emojis
+
+Em qualquer campo de texto (notas, contatos, agenda, SMS, respostas e Assistente),
+digite `::` ou toque em 😀. No painel, a bola ou WASD escolhe, **Enter** põe o emoji,
+**Espaço** põe e deixa o painel aberto, e **1 a 7** trocam de aba; a primeira guarda os
+usados há pouco. Segure a bola ou apague para fechar. Os mais novos que a fonte
+aparecem como um contorno, e as bandeiras, como as letras do país.
+
 ## Agenda e calendário
 
 Ajuste a hora em **Relógio** antes de usar lembretes. Em **Agenda**, crie um item,
@@ -147,6 +155,15 @@ alarmes iguais no T-Deck, no celular e no Tempus. Teclas: `1`-`3` trocam de aba;
 em um aviso com resposta, basta começar a escrever; em Música, espaço toca ou
 pausa, `N` e `B` trocam a faixa. Numa chamada, a bola escolhe entre atender,
 silenciar e recusar; a conversa fica no celular. Veja [ECOSSISTEMA.md](ECOSSISTEMA.md).
+
+### SMS
+
+O app **SMS** mostra as conversas do celular e envia mensagens pelo chip dele.
+**N** abre os contatos que têm telefone: digite para buscar, ou digite um número.
+Na conversa, **Enter** envia, sem outra confirmação. O balão mostra se saiu.
+Para ver as conversas, toque em **Permitir** na tela do T-Deck no app do celular.
+Elas ficam só na memória do T-Deck enquanto ele está ligado e voltam do celular
+quando o app abre. MMS e conversas RCS não aparecem.
 
 ## Cópia em SD
 

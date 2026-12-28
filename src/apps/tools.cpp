@@ -168,7 +168,8 @@ void Workspace::settings() {
     toggle("Trocar _- por = ao digitar", p.composeSymbols, 115, Command::Composition);
     row(body_, "Salvar agora", "", 152, Command::SaveNow, 0, "", 0, 34);
     row(body_, "Exportar cópia para o SD", "", 189, Command::Export, 0, "", 0, 34);
-    int y = 228;
+    row(body_, "Diagnóstico", "", 226, Command::Diagnostic, 0, "", 0, 34);
+    int y = 265;
     if (!sys_.store.ready()) { row(body_, "Preparar memória", "Pede confirmação", y, Command::Initialize, 0, "", 0); y += 42; }
     std::string status = sys_.store.description();
     if (!sys_.store.error().empty()) status += "\n" + sys_.store.error();

@@ -10,6 +10,7 @@
 #ifdef PDA_CHAT
 #include "pda/assistant.h"
 #endif
+#include <map>
 #include <memory>
 #include <cstring>
 #include <string>
@@ -28,6 +29,10 @@ public:
     void setBluetoothRemote(const BluetoothRemote &remote) { remote_ = remote; }
     void setPhone(Companion &companion, const PhoneControl &control) { companion_ = &companion; phone_ = control; }
     bool openBluetoothPeers();
+    // Emoji used lately, for the panel. Loaded and saved by the caller, after the font.
+    void setEmojiRecent(const std::string &hex);
+    std::string emojiRecent() const;
+    bool takeEmojiChanged() { const bool changed = emojiChanged_; emojiChanged_ = false; return changed; }
     bool atHome() const { return !current_; }
     void home() { pendingHome_ = true; }
 #ifdef PDA_CHAT
@@ -74,7 +79,7 @@ private:
     static void chatClicked(lv_event_t *event);
 #endif
     // Phone app, notification banner and incoming call: ui/phone.cpp.
-    enum class PhoneAct { None, Tab, Open, Back, Dismiss, DismissAll, Reply, Send, Enable, Disable, NewCode, Music, Find, Sync, Sound, HangUp, Banner, Call };
+    enum class PhoneAct { None, Tab, Open, Back, Dismiss, DismissAll, Reply, Send, Enable, Disable, NewCode, Music, Find, Sync, Sound, HangUp, Banner, Call, Emoji, SmsNew, SmsTo, SmsSend };
     Companion *companion_ = nullptr;
     PhoneControl phone_;
     PhoneAct phoneAct_ = PhoneAct::None;
@@ -96,6 +101,27 @@ private:
     void tickOverlays(); void showBanner(const PhoneNotice &notice); void hideBanner();
     void tickCall(); void selectCall(int choice); void handleCall(const InputEvent &event);
     static void phoneClicked(lv_event_t *event);
+    void moveItems(const InputEvent &event); std::string phoneMoment(int64_t at) const;
+    // SMS app: ui/sms.cpp. It shares the phone app's buttons and rows.
+    enum class SmsView : uint8_t { List, Pick, Thread };
+    SmsView smsView_ = SmsView::List, smsShown_ = SmsView::List;
+    std::string smsNumber_, smsSearch_;
+    std::vector<std::string> smsRows_; // The number behind each row.
+    std::map<std::string, std::string> smsDrafts_;
+    lv_obj_t *smsInput_ = nullptr, *smsLog_ = nullptr;
+    bool smsOpen() const { return current_ && current_->id == AppId::Sms; }
+    void enterSms(); void leaveSms(); void keepSmsDraft(); bool smsBack(); void openSmsThread(const std::string &number);
+    void buildSms(); void buildSmsThread(); void renderSmsLog(); void sendSmsDraft();
+    void smsExecute(PhoneAct act, int argument); void handleSms(const InputEvent &event); void tickSms();
+    // Emoji panel: ui/emoji_panel.cpp.
+    lv_obj_t *emoji_ = nullptr;
+    unsigned emojiPage_ = 0; int emojiCell_ = 0, emojiPick_ = -1; // Cell -1: the tabs.
+    bool emojiColons_ = false, emojiChanged_ = false;
+    std::vector<uint32_t> emojiRecent_;
+    lv_obj_t *textTarget() const; uint32_t emojiAt(unsigned index) const;
+    bool emojiShortcut(const InputEvent &event); void openEmoji(); void closeEmoji(); void chooseEmoji(unsigned index, bool stay);
+    void handleEmoji(const InputEvent &event); void tickEmoji();
+    static void emojiDraw(lv_event_t *event); static void emojiTouch(lv_event_t *event);
     static void remoteClicked(lv_event_t *event);
     void buildRemotePanel();
     void sendRemoteKey(uint8_t usage, uint8_t modifiers = 0);

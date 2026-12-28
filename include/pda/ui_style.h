@@ -18,7 +18,7 @@ constexpr int headerHeight = 28, bodyTop = 28, bodyHeight = 194, footerTop = 222
 // App bar and highlight color, in AppId order. All keep white text readable.
 inline uint32_t appColor(AppId id) {
     static const uint32_t colors[] = {0x2F6FED, 0xC9303C, 0xA45F00, 0xBF3380, 0x4B4FD0, 0x0B7A70, 0xBA4A08,
-        0x1A7A4B, 0x07728F, 0x55617A, 0x7E3FC0, 0x2B7D39, 0x0B62C4, 0x6246C9, 0x56700A};
+        0x1A7A4B, 0x07728F, 0x55617A, 0x7E3FC0, 0x2B7D39, 0x0B62C4, 0x6246C9, 0x56700A, 0x00756A};
     return colors[unsigned(id)];
 }
 inline uint32_t &accent() { static uint32_t color = selected; return color; }

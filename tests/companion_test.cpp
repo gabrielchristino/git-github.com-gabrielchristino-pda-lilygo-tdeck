@@ -135,8 +135,8 @@ static void alarmTests() {
 static void phoneTests() {
     Rig r; r.start(); r.heard(); PhoneNotice banner;
     r.say("{\"t\":\"notify\",\"id\":5,\"src\":\"WhatsApp\",\"title\":\"Ana \xF0\x9F\x98\x80\",\"body\":\"Oi — tudo \xE2\x82\xAC""5\xF0\x9F\x91\x8D?\",\"reply\":true}");
-    check(r.phone.unread() == 1 && r.phone.takeBanner(banner) && banner.title == "Ana" && banner.text == "Oi — tudo EUR5?" && !r.phone.takeBanner(banner), "notice");
-    r.say("{\"t\":\"notify\",\"id\":5,\"src\":\"WhatsApp\",\"title\":\"Ana\",\"body\":\"Oi — tudo EUR5?\",\"reply\":true}"); check(r.phone.notices().size() == 1 && !r.phone.takeBanner(banner), "repeated notice is quiet");
+    check(r.phone.unread() == 1 && r.phone.takeBanner(banner) && banner.title == "Ana 😀" && banner.text == "Oi — tudo EUR5👍?" && !r.phone.takeBanner(banner), "notice");
+    r.say("{\"t\":\"notify\",\"id\":5,\"src\":\"WhatsApp\",\"title\":\"Ana 😀\",\"body\":\"Oi — tudo EUR5👍?\",\"reply\":true}"); check(r.phone.notices().size() == 1 && !r.phone.takeBanner(banner), "repeated notice is quiet");
     check(r.phone.reply(5, "ok") && r.phone.unread() == 0, "reply"); auto m = r.last("notify"); check(m.text("n") == "reply" && m.text("msg") == "ok" && m.integer("id") == 5, "reply sent");
     r.phone.dismiss(5); check(r.last("notify").text("n") == "dismiss" && r.phone.notices().empty() && !r.phone.reply(5, "x"), "dismiss");
     for (int i = 0; i < 60; ++i) r.say(json::Object().put("t", "notify").put("id", 100 + i).put("title", "t").str());
@@ -161,6 +161,28 @@ static void phoneTests() {
     r.phone.sendSms("Ana", "123456", "a"); r.say("{\"t\":\"sms\",\"n\":2,\"ok\":false,\"why\":\"permission\"}"); check(r.phone.notices()[0].title == "SMS não enviado" && r.phone.notices()[0].text.find("Permitir") != std::string::npos, "sms refused");
     r.phone.sendSms("Ana", "123456", "a"); r.step(125000); check(r.phone.notices()[0].title == "SMS sem confirmação", "sms without answer");
     r.phone.sendSms("Bia", "123456", "a"); r.phone.disconnected(); check(r.phone.notices()[0].text.find("Bia") != std::string::npos && !r.phone.sendSms("Ana", "123456", "a"), "sms and a lost link");
+    // Conversations: the phone's list, new ones, and what was sent from here.
+    {
+        Rig s; s.phone.openSms(); check(s.phone.smsAccess() == Companion::SmsAccess::Loading, "loading");
+        s.start(); check(s.last("sms-get").text("t") == "sms-get", "asked for when the phone arrives");
+        s.say("{\"t\":\"sms-msg\",\"id\":9,\"tel\":\"+5511988881111\",\"me\":false,\"at\":1798459200,\"msg\":\"Oi \\ud83d\\ude00\",\"new\":true}");
+        s.say("{\"t\":\"sms-msg\",\"id\":7,\"tel\":\"11988881111\",\"me\":true,\"at\":1798459000,\"msg\":\"Tudo?\"}");
+        s.say("{\"t\":\"sms-msg\",\"id\":8,\"tel\":\"Banco\",\"me\":false,\"at\":1798459100,\"msg\":\"Aviso\",\"new\":false}"); s.say("{\"t\":\"sms-end\",\"ok\":true}");
+        const auto &box = s.phone.smsBox(); check(s.phone.smsAccess() == Companion::SmsAccess::Ready && box.threads().size() == 2 && box.unread() == 1, "conversations");
+        const auto *ana = box.find("11 98888-1111"); check(ana && ana->messages.size() == 2 && ana->messages[0].mine() && ana->messages[1].text == "Oi 😀" && box.threads()[0].number == ana->number, "same phone, oldest first, newest thread first");
+        s.phone.readSms("11988881111"); check(!box.unread(), "read");
+        check(s.phone.sendSms("Ana", "11988881111", "já vou 👍"), "sms from the conversation"); check(box.find("11988881111")->messages.back().state == SmsMessage::Sending, "leaving");
+        const auto at = std::to_string(box.find("11988881111")->messages.back().at);
+        s.say("{\"t\":\"sms-msg\",\"id\":10,\"tel\":\"+5511988881111\",\"me\":true,\"at\":" + at + ",\"msg\":\"já vou 👍\"}"); s.say("{\"t\":\"sms\",\"n\":1,\"ok\":true}");
+        check(box.find("11988881111")->messages.size() == 3 && box.find("11988881111")->messages.back().state == SmsMessage::Sent && box.find("11988881111")->messages.back().id == 10, "the phone's copy does not repeat it");
+        s.phone.sendSms("Ana", "11988881111", "x"); s.say("{\"t\":\"sms\",\"n\":2,\"ok\":false,\"why\":\"radio\"}"); check(box.find("11988881111")->messages.back().state == SmsMessage::Failed, "failed");
+        s.phone.sendSms("Ana", "11988881111", "y"); s.phone.disconnected(); check(box.find("11988881111")->messages.back().state == SmsMessage::Unknown, "lost link");
+        for (int i = 0; i < 60; ++i) s.phone.connected(0, 50), s.say("{\"t\":\"sms-msg\",\"id\":" + std::to_string(100 + i) + ",\"tel\":\"" + std::to_string(30000 + i % 45) + "\",\"at\":" + std::to_string(1798460000 + i) + ",\"msg\":\"m\"}");
+        check(box.threads().size() == SmsBox::maxThreads, "bounded");
+        s.say("{\"t\":\"sms-end\",\"ok\":false}"); check(s.phone.smsAccess() == Companion::SmsAccess::Denied, "no permission");
+    }
+    check(phoneDigits("+55 (11) 9888-1") == "+551198881" && phoneDigits("Banco 24").empty() && phoneDigits("12").empty() && !samePhone("28101", "128101") && samePhone("Banco", "Banco"), "numbers");
+    check(printable("oi \xF0\x9F\x91\x8D\xF0\x9F\x8F\xBD \xE2\x9D\xA4\xEF\xB8\x8F \xF0\x9F\xA4\xB7\xE2\x80\x8D\xE2\x99\x82\xEF\xB8\x8F") == "oi 👍 ❤ 🤷", "one drawing per emoji");
     r.phone.disconnected(); r.phone.dismiss(120); std::string x; check(!r.phone.next(x) && !r.phone.online(), "offline");
 }
 int main() { jsonTests(); secureTests(); alarmTests(); phoneTests(); syncTests(); printf("companion: %d verificacoes OK\n", checks); }

@@ -3,6 +3,8 @@
 // compile widgets the PDA actually uses; Calendar/Sheet use our own controls.
 #include "../lib/lv_conf.h"
 
+#undef LV_USE_IMGFONT
+#define LV_USE_IMGFONT 1 // Color emoji inside the text: emoji_font.c.
 #undef LV_USE_ARC
 #define LV_USE_ARC 0
 #undef LV_USE_ANIMIMG

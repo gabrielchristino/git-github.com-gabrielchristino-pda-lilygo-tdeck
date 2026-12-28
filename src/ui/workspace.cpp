@@ -449,6 +449,8 @@ void Workspace::execute(Command command, int argument) {
         else v.draft[2] = std::to_string(atoi(v.draft[2].c_str()) ^ 1 << argument);
         v.editing = false; v.selected = int16_t(command == Command::AlarmOn ? 3 : 6 + argument); sys_.changed(true); render(); break;
     }
+    case Command::Emoji: fieldFocus(v.field, true); emojiRequested_ = true; break;
+    case Command::Diagnostic: diagnosticRequested_ = true; break;
     case Command::SetClock: editor(Form::Clock, false); break;
     case Command::EditSettings: editor(Form::Settings, false); break;
     case Command::Stopwatch: sys_.toggleStopwatch(); render(); break;
@@ -508,6 +510,10 @@ void Workspace::execute(Command command, int argument) {
         break;
     default: break;
     }
+}
+lv_obj_t *Workspace::emojiField() const {
+    const bool text = form_ == Form::Note || form_ == Form::Contact || form_ == Form::Event || form_ == Form::Rename || form_ == Form::Alarm;
+    return text && editing_ && modal_ == Modal::None && field_ < fields_.size() ? fields_[field_] : nullptr;
 }
 void Workspace::symbols() {
     if (fields_.empty()) { message("Abra um campo de texto primeiro."); return; }

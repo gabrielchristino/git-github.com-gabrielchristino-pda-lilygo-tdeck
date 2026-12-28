@@ -12,6 +12,7 @@
 #include "hal/chat_model.h"
 #endif
 #include "pda/shell.h"
+#include "pda/emoji_font.h"
 #include "pda/datetime.h"
 #include "pda/calendar_math.h"
 #include "pda/map.h"
@@ -19,6 +20,8 @@ static pda::System systemState;
 static pda::Shell shell;
 static pda::Companion companion;
 static bool ready = false;
+extern const uint8_t emojiStart[] asm("_binary_data_ui_emoji_bin_start");
+extern const uint8_t emojiEnd[] asm("_binary_data_ui_emoji_bin_end");
 static void dispatch(const pda::InputEvent &event) {
     if (!pda::hal::wakeScreen()) shell.handle(event);
 }
@@ -187,10 +190,12 @@ void setup() {
         shell.setBluetoothRemote(pda::hal::bluetoothRemote());
 #ifdef PDA_CHAT
         shell.setChatClassifier(pda::hal::chatClassify);
-        shell.requests().decode(pda::hal::readRequests());
+        shell.requests().decode(pda::hal::readSmall("requests"));
 #endif
         companion.begin(systemState);
         shell.setPhone(companion, pda::hal::phoneControl());
+        if (!pda_emoji_begin(emojiStart, size_t(emojiEnd - emojiStart))) Serial.println("PDA: emojis indisponiveis");
+        shell.setEmojiRecent(pda::hal::readSmall("emoji"));
         shell.begin(pda::hal::touchAvailable(), systemState);
         shell.setBatteryStats(pda::hal::readBattery());
         pda::hal::phoneBegin(companion);
@@ -235,8 +240,9 @@ void loop() {
             pda::maps::updateGps(positioned,lat,lon,sats);
         }
         shell.tick();
+        if (shell.takeEmojiChanged()) pda::hal::writeSmall("emoji", shell.emojiRecent());
 #ifdef PDA_CHAT
-        if (shell.requests().takeChanged()) pda::hal::writeRequests(shell.requests().encode());
+        if (shell.requests().takeChanged()) pda::hal::writeSmall("requests", shell.requests().encode());
 #endif
         lv_timer_handler();
         pda::hal::powerTick();

@@ -72,11 +72,18 @@ envio: sem resposta em 2 minutos, ou se a conexão cair, avisa que ficou sem con
 O número e o texto não vão para o registro do app. A permissão de SMS é pedida na tela
 do T-Deck no app.
 
+Conversas: o app SMS do PDA pede `{"t":"sms-get"}`. O celular manda até 120 mensagens,
+da mais nova para a mais antiga, `{"t":"sms-msg","id":9,"tel":"...","me":false,"at":...,"msg":"...","new":true}`,
+e termina com `{"t":"sms-end","ok":true}`, ou `ok:false` sem a permissão de ler SMS.
+Até a conexão cair, cada mensagem nova segue sozinha. O PDA não grava as conversas.
+Os textos vão com os emojis; o relógio continua recebendo a versão em letras.
+
 ## Testes
 
 - `tests/companion_test.cpp`: JSON, cifra, sincronização, avisos e alarmes.
 - `tests/bluetooth_peers_test.cpp`: ligação do celular junto com o teclado.
 - `tools/preview/phone_test.h`: telas do PDA.
+- `TDeckSmsBoxTest` no app: conversas, mensagens novas e recusa, com uma caixa inventada.
 - `TDeckSmsTest` no app: permissão, partes, falha e silêncio, sem enviar SMS real.
 - `TDeckLinkTest` no app: conversa com o código real do PDA
   (`build/companion_host.exe`, criado por `tests/run.ps1`), com mudanças

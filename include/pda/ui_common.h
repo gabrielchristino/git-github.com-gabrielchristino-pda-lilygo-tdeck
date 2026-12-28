@@ -17,4 +17,9 @@ std::string longDate(const CivilTime &date);
 std::string when(int64_t start, int64_t now, bool clockValid, int offsetMinutes);
 std::string firstLine(const std::string &text, size_t bytes = 80);
 uint32_t avatarColor(uint32_t id);
+// One-line message field of the conversations.
+lv_obj_t *messageField(lv_obj_t *parent, int x, int y, int width, uint32_t limit, const char *placeholder);
+// Conversation bubble, mine on the right; returns where the next one goes.
+int bubble(lv_obj_t *log, const std::string &text, bool mine, int y, const std::string &detail = "", bool problem = false);
+void showLast(lv_obj_t *log);
 } }

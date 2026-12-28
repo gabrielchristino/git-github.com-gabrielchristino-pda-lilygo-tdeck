@@ -85,5 +85,6 @@ static void auditGameCorpus() {
 static std::string codepointText(uint32_t cp) {
     if(cp<128) return std::string(1,char(cp));
     if(cp<2048) return std::string(1,char(0xC0|(cp>>6)))+char(0x80|(cp&63));
+    if(cp>=65536) return std::string(1,char(0xF0|(cp>>18)))+char(0x80|((cp>>12)&63))+char(0x80|((cp>>6)&63))+char(0x80|(cp&63));
     return std::string(1,char(0xE0|(cp>>12)))+char(0x80|((cp>>6)&63))+char(0x80|(cp&63));
 }

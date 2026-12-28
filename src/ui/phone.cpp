@@ -20,6 +20,7 @@ std::string moment(int64_t at, const System &system) {
     return text;
 }
 }
+std::string Shell::phoneMoment(int64_t at) const { return moment(at, *system_); }
 lv_obj_t *Shell::phoneText(const std::string &text, const lv_font_t *font, int x, int y, int width, uint32_t color) {
     auto *label = lv_label_create(body_); lv_obj_set_pos(label, x, y); lv_obj_set_width(label, width);
     lv_obj_set_style_text_font(label, font, 0); lv_obj_set_style_text_color(label, lv_color_hex(color), 0);
@@ -171,9 +172,9 @@ void Shell::phoneExecute(PhoneAct act, int argument) {
         lv_group_remove_all_objs(focus_); lv_obj_clean(body_); phoneItems_.clear(); lv_obj_scroll_to_y(body_, 0, LV_ANIM_OFF);
         auto *heading = phoneText("Para " + notice->title, &pda_font_bold, 4, 0, 300, style::ink); lv_label_set_long_mode(heading, LV_LABEL_LONG_DOT); lv_obj_set_height(heading, 20);
         auto *quoted = phoneText(ui::firstLine(notice->text), &pda_font_small, 4, 21, 300, style::muted); lv_label_set_long_mode(quoted, LV_LABEL_LONG_DOT); lv_obj_set_height(quoted, 16);
-        style::primary(phoneButton("Enviar", 0, 146, 151, PhoneAct::Send)); phoneButton("Cancelar", 157, 146, 151, PhoneAct::Back);
+        style::primary(phoneButton("Enviar", 0, 146, 131, PhoneAct::Send)); phoneButton("😀", 137, 146, 34, PhoneAct::Emoji); phoneButton("Cancelar", 177, 146, 131, PhoneAct::Back);
         for (auto *item : phoneItems_) lv_obj_clear_state(item, LV_STATE_FOCUSED);
-        phoneInput_ = replyBox(body_, focus_, phoneReply_); ui::setText(footer_, "Enter: enviar  •  Segure a bola: cancelar"); return;
+        phoneInput_ = replyBox(body_, focus_, phoneReply_); ui::setText(footer_, "Enter: enviar  •  ::  emojis  •  Segure a bola: cancelar"); return;
     }
     case PhoneAct::Send:
         if (phoneInput_) phoneReply_ = lv_textarea_get_text(phoneInput_);
@@ -192,6 +193,13 @@ void Shell::phoneExecute(PhoneAct act, int argument) {
     default: return;
     }
     buildPhone();
+}
+void Shell::moveItems(const InputEvent &event) {
+    if (event.action == Action::Move) {
+        int dx, dy; ui::direction(event, dx, dy); auto *next = ui::neighbor(phoneItems_, lv_group_get_focused(focus_), dx, dy);
+        if (next) { lv_group_focus_obj(next); lv_obj_scroll_to_view(next, LV_ANIM_OFF); } else if (dy) lv_obj_scroll_by_bounded(body_, 0, -dy * 30, LV_ANIM_OFF);
+    } else if (event.action == Action::Next) { lv_group_focus_next(focus_); if (lv_group_get_focused(focus_)) lv_obj_scroll_to_view(lv_group_get_focused(focus_), LV_ANIM_OFF); }
+    else if (event.action == Action::Activate) { if (lv_group_get_focused(focus_)) lv_event_send(lv_group_get_focused(focus_), LV_EVENT_CLICKED, nullptr); }
 }
 void Shell::handlePhone(const InputEvent &event) {
     if (phoneInput_) {
@@ -214,15 +222,10 @@ void Shell::handlePhone(const InputEvent &event) {
         }
     }
     InputEvent moved = event; if (key) wasdMovement(moved);
-    if (moved.action == Action::Move) {
-        int dx, dy; ui::direction(moved, dx, dy); auto *next = ui::neighbor(phoneItems_, lv_group_get_focused(focus_), dx, dy);
-        if (next) { lv_group_focus_obj(next); lv_obj_scroll_to_view(next, LV_ANIM_OFF); } else if (dy) lv_obj_scroll_by_bounded(body_, 0, -dy * 30, LV_ANIM_OFF);
-    } else if (event.action == Action::Next) { lv_group_focus_next(focus_); if (lv_group_get_focused(focus_)) lv_obj_scroll_to_view(lv_group_get_focused(focus_), LV_ANIM_OFF); }
-    else if (event.action == Action::Activate) { if (lv_group_get_focused(focus_)) lv_event_send(lv_group_get_focused(focus_), LV_EVENT_CLICKED, nullptr); }
-    else if (event.action == Action::Backspace && !phoneBack()) pendingHome_ = true;
+    if (event.action == Action::Backspace) { if (!phoneBack()) pendingHome_ = true; } else moveItems(moved);
 }
 void Shell::tickPhone() {
-    if (phoneAct_ != PhoneAct::None && phoneAct_ != PhoneAct::Banner && phoneAct_ != PhoneAct::Call) {
+    if (phoneAct_ != PhoneAct::None && phoneAct_ != PhoneAct::Banner && phoneAct_ != PhoneAct::Call && phoneAct_ != PhoneAct::Emoji) {
         const auto act = phoneAct_; phoneAct_ = PhoneAct::None; phoneExecute(act, phoneArgument_); return;
     }
     if (phoneInput_) return; // Typing goes on even when the link drops.
@@ -291,6 +294,7 @@ void Shell::tickCall() {
     if (uint32_t(system_->now() - callSound_) >= callSoundMs) { callSound_ = system_->now(); if (system_->state.sync.sound) system_->chime(); }
 }
 void Shell::tickOverlays() {
+    if (phoneAct_ == PhoneAct::Emoji) { phoneAct_ = PhoneAct::None; openEmoji(); }
     if (!companion_) return;
     tickCall();
     if (banner_ && phoneAct_ == PhoneAct::Banner) {
@@ -305,7 +309,11 @@ void Shell::tickOverlays() {
     if (!call_ && companion_->takeBanner(notice)) {
         if (system_->state.sync.sound && !notice.local()) system_->chime();
         const bool list = phoneOpen() && !phoneNotice_ && phoneTab_ == 0; // Already on the screen.
-        if (!list) showBanner(notice);
+        const bool result = smsOpen() && notice.local() && notice.app == "SMS"; // The conversation shows it.
+        if (result) { // Why it failed, without the name that is already on the screen.
+            const auto why = notice.text.find(". "); companion_->read(notice.id);
+            if (smsView_ == SmsView::Thread) ui::setText(footer_, notice.title == "SMS enviado" ? "Enviado." : why == std::string::npos ? notice.title : notice.text.substr(why + 2));
+        } else if (!list && !emoji_) showBanner(notice);
     }
 }
 }

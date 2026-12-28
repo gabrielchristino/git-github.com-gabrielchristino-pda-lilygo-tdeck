@@ -1,22 +1,23 @@
-# Flash sem OTA
+# Partições da flash
 
-O arquivo `partitions_no_ota.csv`, selecionado pela definição de placa, reserva
-uma única aplicação `factory` em `0x10000`, com 13.107.200 bytes (12,5 MiB).
-Substitui os dois slots OTA antigos de 6,25 MiB cada. O bootloader existente
-suporta a aplicação factory; não é necessário regravá-lo.
+`partitions_ota.csv`, selecionado pela definição de placa, guarda duas cópias do
+sistema, para [atualizar pelo celular](OTA.md) e voltar sozinho se a nova falhar.
 
 | Área | Endereço | Tamanho |
 | --- | --- | --- |
 | Tabela | 0x8000 | setor de 4 KiB |
 | NVS | 0x9000 | 20 KiB |
-| Espaço não utilizado, antigos metadados OTA | 0xe000 | 8 KiB |
-| Firmware factory | 0x10000 | 12,5 MiB |
+| otadata, qual cópia inicia | 0xe000 | 8 KiB |
+| app0, sistema | 0x10000 | 3 MiB |
+| app1, sistema | 0x310000 | 3 MiB |
+| assets, mapa e emojis | 0x610000 | 6,5 MiB |
 | Documentos LittleFS, rótulo spiffs | 0xc90000 | 3,375 MiB |
 | Coredump | 0xff0000 | 64 KiB |
 
-NVS, LittleFS e coredump mantêm seus endereços, tamanhos, subtipos e rótulos.
-O conteúdo antigo dos metadados OTA pode continuar nos 8 KiB não utilizados;
-o novo layout não o referencia. Não é preciso apagar a flash inteira.
+NVS, LittleFS e coredump têm os mesmos endereços e tamanhos dos layouts anteriores
+(dois slots de 6,25 MiB; depois uma única `factory` de 12,5 MiB). O firmware ocupa
+1,67 MB, 53% de uma cópia; `assets`, 5,56 MB. O bootloader não é regravado: o
+instalado já tem a volta automática.
 
 ## Compilar e migrar
 
@@ -34,16 +35,16 @@ O aparelho precisa estar executando o PDA para confirmar `PDA SAVE`. O script:
 
 1. Compila e valida a tabela binária, checksum e tamanho da aplicação.
 2. Solicita salvamento e lê a tabela instalada.
-3. Aceita apenas o layout antigo conhecido ou o novo, recusando outros layouts.
+3. Aceita apenas os layouts anteriores conhecidos ou o novo, recusando outros.
 4. Salva e verifica uma cópia dos 16 MiB em `backups/flash-DATA-HORA/`.
-5. Grava somente a tabela em `0x8000` e o firmware em `0x10000`.
-6. Verifica firmware, tabela, bootloader, configurações, documentos e coredump
-   antes de reiniciar. As regiões preservadas são comparadas por digest com
-   os bytes da cópia completa, enquanto o firmware ainda não está executando.
+5. Grava a tabela, o sistema em `app0`, `assets` e o `otadata` que inicia `app0`.
+6. Verifica o que gravou e compara bootloader, configurações, documentos e coredump
+   com a cópia completa, por digest, antes de reiniciar.
 
 A pasta contém a imagem anterior, manifesto com SHA-256 e os binários novos.
 Backups incluem dados pessoais e configurações; são ignorados pelo Git.
-Após migrar, as atualizações normais usam `./tools/flash.ps1 -Port COM4`.
+Após migrar, as atualizações por cabo usam `./tools/flash.ps1 -Port COM4`, que só
+regrava `assets` quando ele mudou (cerca de 40 s sem ele).
 Sem a opção de migração, um layout divergente é recusado antes da escrita.
 
 ## Recuperação
@@ -69,29 +70,12 @@ cotidiana. Se o reset USB não responder, entre no modo de gravação físico da
 
 `python tests/flash_layout_test.py` verifica checksum, layout desconhecido,
 firmware maior que a partição, build antigo e exigência de migração explícita.
-A compilação atual usa 5.222.645 bytes de aplicativo, com 7.884.555 bytes livres.
 
-Migração física concluída em 04/11/2026, COM4:
+Migração física para este layout em 28/12/2026: 7 min 22 s, com backup completo
+verificado antes da escrita. Configurações e documentos com digest idêntico ao do
+backup; notas, contatos e compromissos conferidos depois do reinício.
 
-- Backup completo de 16.777.216 bytes verificado contra a flash antes da escrita.
-  Arquivo: `backups/flash-20261104-082204-917324/flash-before.bin`.
-  SHA-256: `e528b8948b5c2f4a60f487cd76ed15c23f48baf5ac7782c53b2efde7276497db`.
-- Tabela e aplicativo gravados e verificados. Bootloader, área de configurações
-  e toda a região de documentos/coredump tiveram digest idêntico ao backup antes
-  do reinício. Nenhuma área de documentos foi movida ou reformatada.
-- Após reiniciar: `READY=1 STORAGE=1 DIRTY=0`; 1 nota, 1 contato, 3 compromissos,
-  nenhuma planilha e nenhum desenho, como antes da migração.
-- Os dez relatórios de jogos coincidiram integralmente com os anteriores.
-- O destino Bluetooth salvo foi carregado ao abrir o app, reconectou e foi
-  preservado ao voltar ao início. Antes de inicializar o Bluetooth, o console
-  lista zero destinos porque o serviço ainda não carregou os vínculos.
-- Compilação, sete testes do layout e suíte completa `tests/run.ps1` aprovados.
-  Relatórios USB em `build/partition-validation-2026-11-04/`.
-
-Imagem instalada: 5.223.008 bytes, SHA-256
-`73e326bc35a5309883804a5bb25443a3ed3ee065f9f09c206d6bae2680beab2d`.
-
-Referência oficial do formato e boot factory:
+Referência oficial do formato:
 https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-guides/partition-tables.html
 
 Problema de desempenho da leitura USB nas ferramentas antigas:

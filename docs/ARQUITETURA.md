@@ -123,7 +123,8 @@ que possa ficar obsoleto após uma edição.
 
 O SD é opcional. Cada exportação cria um diretório novo com snapshot completo,
 TXT, CSV e PBM. CSV contém valores; o snapshot conserva fórmulas e rascunhos.
-Atualizações pelo script gravam apenas o app, mantendo partições e arquivos.
+Atualizações chegam [pelo celular](OTA.md) ou pelo cabo, mantendo os arquivos. Mapa e
+emojis ficam na partição `assets`, lida direto da flash.
 
 ## Extensões futuras
 

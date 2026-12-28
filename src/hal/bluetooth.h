@@ -11,6 +11,8 @@ bool phoneConnected();
 uint32_t phoneSession(); // Changes with every connection and disconnection.
 void phoneAccept();
 void phoneDrop();
+void phoneRadio(int &rssi, int &interval); // dBm and ms, or zero.
+void phoneHurry(bool on); // Short intervals while a system update arrives; they cost battery.
 size_t phoneSend(const char *data, size_t size); // Bytes taken; try the rest later.
 size_t phoneReceive(char *data, size_t size);
 } }

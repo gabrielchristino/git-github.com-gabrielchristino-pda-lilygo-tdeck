@@ -41,7 +41,7 @@ A Cobrinha salva corpo, fruta, direção e comando pendente, mas sua simulação
 retoma pausada ao reabrir a tela. Sair para o menu/início ou receber um lembrete
 pausa a partida antes do próximo passo. Não há avanço enquanto outro app está aberto.
 
-A flash usa o [layout sem OTA](PARTICOES.md), com uma única partição de firmware.
+A flash usa [duas cópias do sistema](PARTICOES.md) e uma partição de mapa e emojis.
 A partição `spiffs` em `0xc90000`, tamanho `0x360000`, é montada como LittleFS;
 seu endereço e tamanho são os mesmos da base 0.1. A migração não move nem
 redimensiona os documentos. Não há dependência de NVS para documentos.

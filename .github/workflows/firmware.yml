@@ -1,0 +1,70 @@
+# Builds the T-Deck firmware. A tag vX.Y.Z publishes a release with the image
+# and its manifest, which the Gadgetbridge fork downloads and sends to the
+# T-Deck over Bluetooth (docs/OTA.md). A manual run only keeps the files as a
+# workflow artifact.
+name: Firmware
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # git describe gives the version.
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+
+      - name: Install PlatformIO
+        run: pip install "platformio>=6.1,<7"
+
+      - name: Test the updater
+        run: |
+          mkdir -p build
+          python tests/flash_layout_test.py
+          python tools/assets/build_assets.py
+          F="-std=c++11 -Wall -Wextra -Werror -I include"
+          g++ $F tests/assets_test.cpp src/core/assets.cpp -o build/assets_test && build/assets_test
+          g++ $F tests/update_test.cpp src/core/{json,secure_link,sync,companion,update,messages,model,datetime,storage,system,games,more_games}.cpp -o build/update_test && build/update_test
+
+      - name: Build
+        run: |
+          # The image carries the tag even if the build touches a tracked file.
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then export PDA_VERSION="${GITHUB_REF_NAME}"; fi
+          pio run -e tdeck
+
+      - name: Manifest
+        run: |
+          mkdir dist
+          cp .pio/build/tdeck/firmware.bin dist/pda-os-firmware.bin
+          expect=""
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then expect="--expect-version ${GITHUB_REF_NAME}"; fi
+          python tools/version.py manifest dist/pda-os-firmware.bin dist/pda-os-firmware.json $expect
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pda-os-firmware
+          path: dist/
+
+      - name: Release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/pda-os-firmware.bin
+            dist/pda-os-firmware.json
+          generate_release_notes: true

@@ -106,6 +106,8 @@ void phonePoll(int battery) {
         if (line.size() > maxLine) { phoneDrop(); return; }
     }
     companion->setBattery(battery); companion->tick(millis());
+    static bool hurry = false; const bool updating = companion->updating();
+    if (updating != hurry) { hurry = updating; phoneHurry(hurry); }
     std::string message;
     while (sending.size() < 2048 && companion->next(message)) { write(secure.seal(message)); ++transmitted; }
     if (!sending.empty()) sending.erase(0, phoneSend(sending.data(), sending.size()));
@@ -123,8 +125,9 @@ void phoneReport() {
     crypto.seal(key, iv, reinterpret_cast<const uint8_t *>("oi"), 2, sealed);
     const bool ok = derived && key[0] == 0xa6 && key[31] == 0xd0 && mac[0] == 0x4b && mac[31] == 0x03 && sealed[0] == 0x11 && sealed[17] == 0xd0 &&
         crypto.open(key, iv, sealed, 18, text) && text[0] == 'o' && text[1] == 'i';
-    Serial.printf("PHONE STATE=%d CRYPTO=%d KEY_MS=%lu WRONG=%d RX=%lu TX=%lu REJECTED=%lu WAITING=%u NOTICES=%u LINKS=%u\n", int(state()), ok, (unsigned long)spent,
+    int rssi, interval; phoneRadio(rssi, interval);
+    Serial.printf("PHONE STATE=%d CRYPTO=%d KEY_MS=%lu WRONG=%d RX=%lu TX=%lu REJECTED=%lu WAITING=%u NOTICES=%u LINKS=%u RSSI=%d INTERVAL_MS=%d\n", int(state()), ok, (unsigned long)spent,
         wrong, (unsigned long)received, (unsigned long)transmitted, (unsigned long)rejected, unsigned(companion ? companion->waiting() : 0),
-        unsigned(companion ? companion->notices().size() : 0), unsigned(companion ? companion->sync().links() : 0));
+        unsigned(companion ? companion->notices().size() : 0), unsigned(companion ? companion->sync().links() : 0), rssi, interval);
 }
 } }

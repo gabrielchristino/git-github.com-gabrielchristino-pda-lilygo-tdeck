@@ -11,11 +11,12 @@ struct AddressRange { FlashOffset24 first; uint8_t count; uint16_t postcode; };
 #pragma pack(pop)
 struct AddressAnchor { uint16_t number; int16_t x,y; };
 static_assert(sizeof(AddressStreet)==8 && sizeof(AddressRange)==6,"Address flash layout");
-#include "map_addresses.inc"
-constexpr size_t streetCount=sizeof(addressStreets)/sizeof(addressStreets[0]);
-constexpr size_t rangeCount=sizeof(addressRanges)/sizeof(addressRanges[0]);
-constexpr size_t anchorBytes=sizeof(addressAnchors);
-constexpr size_t postcodeCount=sizeof(addressPostcodes)/sizeof(addressPostcodes[0]);
+const AddressStreet *addressStreets=nullptr;
+const AddressRange *addressRanges=nullptr;
+const uint8_t *addressAnchors=nullptr;
+const uint32_t *addressPostcodes=nullptr;
+size_t streetCount=0,rangeCount=0,anchorBytes=0,postcodeCount=0;
+FlashStrings addressNames={nullptr,nullptr,0,0};
 // Each range starts from zero and stores positive number deltas and zigzag
 // coordinate deltas. Decode at most 52 anchors for the current extract, using
 // constant RAM; all original coordinates and interpolation rules are retained.
@@ -62,6 +63,18 @@ bool estimate(const AddressRange &range,uint16_t number,Coord &point) {
     }
     return false;
 }
+}
+bool loadAddresses(const Assets &assets,size_t nameCount) {
+    size_t streets=0,blocks=0; streetCount=0;
+    addressStreets=assets.table<AddressStreet>("streets",streets);
+    addressRanges=assets.table<AddressRange>("ranges",rangeCount);
+    addressAnchors=assets.part("anchors",anchorBytes);
+    addressPostcodes=assets.table<uint32_t>("postcode",postcodeCount);
+    addressNames.data=assets.part("anames",addressNames.bytes);
+    addressNames.blocks=assets.table<FlashOffset24>("anameblk",blocks);
+    if(!addressStreets || !addressRanges || !addressAnchors || !addressPostcodes || !addressNames.data || !addressNames.blocks ||
+        blocks*16<nameCount) return false;
+    addressNames.count=nameCount; streetCount=streets; return true;
 }
 std::string addressStreetName(uint32_t street) {
     return street<streetCount?addressNames.get(addressStreets[street].name):"";

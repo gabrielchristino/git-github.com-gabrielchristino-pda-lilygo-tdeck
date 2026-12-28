@@ -481,6 +481,18 @@ void phoneDrop() {
     // The keyboard goes on over this connection; the phone's app may greet again.
     portENTER_CRITICAL(&peerMux); phoneClosed(now.handle); portEXIT_CRITICAL(&peerMux);
 }
+void phoneRadio(int &rssi,int &interval) {
+    rssi=interval=0; const auto now=phoneNow(); if(now.handle==0xffff) return;
+    int8_t power=0; ble_gap_conn_desc desc;
+    if(!ble_gap_conn_rssi(now.handle,&power)) rssi=power;
+    if(!ble_gap_conn_find(now.handle,&desc)) interval=desc.conn_itvl*5/4;
+}
+void phoneHurry(bool on) {
+    const auto now=phoneNow(); if(now.handle==0xffff) return;
+    // In steps of 1.25 ms: Android uses 50 ms, which holds an update to 7 KB/s.
+    ble_gap_upd_params params={}; params.itvl_min=on?12:24; params.itvl_max=on?12:40; params.latency=0; params.supervision_timeout=on?1000:500; // 10 s: a short fade does not end the update.
+    ble_gap_update_params(now.handle,&params);
+}
 size_t phoneSend(const char *data,size_t size) {
     const auto now=phoneNow(); if(now.handle==0xffff || !now.subscribed) return 0;
     const int room=int(ble_att_mtu(now.handle))-3;

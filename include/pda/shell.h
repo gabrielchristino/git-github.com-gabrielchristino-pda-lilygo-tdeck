@@ -28,6 +28,8 @@ public:
     void setBatteryStats(const BatteryStats &stats);
     void setBluetoothRemote(const BluetoothRemote &remote) { remote_ = remote; }
     void setPhone(Companion &companion, const PhoneControl &control) { companion_ = &companion; phone_ = control; }
+    void setUpdater(Updater &updater) { updater_ = &updater; }
+    bool takeRestart() { const bool restart = restart_; restart_ = false; return restart; } // Into the new version.
     bool openBluetoothPeers();
     // Emoji used lately, for the panel. Loaded and saved by the caller, after the font.
     void setEmojiRecent(const std::string &hex);
@@ -113,6 +115,16 @@ private:
     void enterSms(); void leaveSms(); void keepSmsDraft(); bool smsBack(); void openSmsThread(const std::string &number);
     void buildSms(); void buildSmsThread(); void renderSmsLog(); void sendSmsDraft();
     void smsExecute(PhoneAct act, int argument); void handleSms(const InputEvent &event); void tickSms();
+    // System update: ui/update.cpp.
+    enum class UpdateAct : uint8_t { None, Close, Restart };
+    Updater *updater_ = nullptr;
+    UpdateAct updateAct_ = UpdateAct::None;
+    Updater::State updateShown_ = Updater::State::Idle;
+    lv_obj_t *update_ = nullptr, *updateText_ = nullptr, *updateBar_ = nullptr, *updateButtons_[2] = {}, *updatePill_ = nullptr;
+    int updateChoice_ = 0; bool updateLater_ = false, restart_ = false;
+    uint32_t lastInput_ = 0;
+    void openUpdate(); void buildUpdate(); void closeUpdate(); void tickUpdate(); void selectUpdate(int choice);
+    void handleUpdate(const InputEvent &event); static void updateClicked(lv_event_t *event);
     // Emoji panel: ui/emoji_panel.cpp.
     lv_obj_t *emoji_ = nullptr;
     unsigned emojiPage_ = 0; int emojiCell_ = 0, emojiPick_ = -1; // Cell -1: the tabs.

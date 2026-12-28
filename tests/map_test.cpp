@@ -1,4 +1,5 @@
 #include "pda/map.h"
+#include "load_assets.h"
 #include <cassert>
 #include <cmath>
 #include <cstring>
@@ -6,6 +7,12 @@
 #include <limits>
 int main() {
     using namespace pda::maps;
+    // Without the assets partition the map is empty, never a crash.
+    { std::vector<uint32_t> none; std::vector<SearchResult> streets; std::vector<AddressResult> addresses;
+      assert(!available() && !load(pda::Assets())); queryFeatures({-9000,-9000,9000,9000},none); assert(none.empty() && !contains({5,5}));
+      searchStreets("pinheiros",{0,0},streets); assert(streets.empty());
+      assert(searchApproximateAddresses("rua augusta, 100",{0,0},addresses) && addresses.empty()); View empty; empty.pan(3,3); }
+    assert(load(testAssets()) && available());
     assert(featureCount>1000 && pointCount>1000);
     bool river=false,marginal=false;
     for(size_t i=0;i<featureCount;++i) {

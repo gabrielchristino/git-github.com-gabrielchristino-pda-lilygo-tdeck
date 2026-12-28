@@ -1,12 +1,14 @@
 // Include the implementation so host tests can inspect immutable flash records
 // without exposing the codec or its tables in the application's public API.
 #include "../src/core/map_addresses.cpp"
+#include "load_assets.h"
 #include <cassert>
 #include <cstdio>
 
 int main() {
     using namespace pda;
     using namespace pda::maps;
+    assert(load(testAssets()));
     for(uint32_t value : {0u, 255u, 256u, 65535u, 65536u, 0xffffffu})
         assert(uint32_t(FlashOffset24(value))==value);
 
@@ -44,7 +46,8 @@ int main() {
     };
     size_t count=0,interpolations=0;
     uint32_t end=0;
-    for(const auto &range : addressRanges) {
+    for(size_t r=0;r<rangeCount;++r) {
+        const auto &range=addressRanges[r];
         assert(uint32_t(range.first)==end);
         AnchorReader reader(range.first);
         AddressAnchor previous={};

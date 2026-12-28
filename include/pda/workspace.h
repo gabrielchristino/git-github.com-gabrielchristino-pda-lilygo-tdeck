@@ -27,7 +27,10 @@ public:
     void insertText(const std::string &text) { insert(text); markSession(); }
     bool takeEmojiRequest() { const bool requested = emojiRequested_; emojiRequested_ = false; return requested; }
     bool takeDiagnosticRequest() { const bool requested = diagnosticRequested_; diagnosticRequested_ = false; return requested; }
+    bool takeUpdateRequest() { const bool requested = updateRequested_; updateRequested_ = false; return requested; }
+    void setVersion(const std::string &version) { version_ = version; }
 private:
+    std::string version_; bool updateRequested_ = false;
     enum class Command {
         None, NewItem, OpenItem, BackList, SaveForm, DeleteItem, ConfirmYes, Cancel,
         Field, Symbols, Symbol, CalPrevious, CalNext, CalToday, CalDay, SetClock,
@@ -37,7 +40,7 @@ private:
         GameSelect, GameMenu, GameNew, GameHelp, GameHelpTab, GameWarehouseLevel, GameSpecial, GameCell,
         MapZoomIn, MapZoomOut, MapGps, MapReset, MapMenu, MapLabels, MapHelp, MapHome,
         MapSearch, MapFind, MapResult, MapSearchBack, MapAddressResult,
-        Alarms, AlarmDay, AlarmOn, Emoji, Diagnostic
+        Alarms, AlarmDay, AlarmOn, Emoji, Diagnostic, Update
     };
     enum class Modal { None, Message, ConfirmDelete, ConfirmClear, ConfirmInitialize, Symbols, Notification, ConfirmGameReset, ConfirmWarehouseLevel };
     enum class Form { None, Note, Contact, Event, Cell, Rename, Clock, Timer, Settings, Calculator, Alarm };

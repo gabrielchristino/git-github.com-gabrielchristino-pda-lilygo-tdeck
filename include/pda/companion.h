@@ -1,6 +1,7 @@
 #pragma once
 #include "pda/messages.h"
 #include "pda/sync.h"
+#include "pda/update.h"
 #include <deque>
 namespace pda {
 struct PhoneNotice {
@@ -19,6 +20,9 @@ class Companion {
 public:
     static constexpr size_t maxNotices = 40;
     void begin(System &system) { system_ = &system; sync_.begin(system); }
+    void setUpdater(Updater &updater) { updater_ = &updater; }
+    bool updating() const { return updater_ && updater_->state() == Updater::State::Receiving; }
+    void checkUpdate(); // The person asks; the updater tells how it goes.
     void connected(uint32_t now, int batteryPercent);
     void disconnected();
     bool online() const { return online_; }
@@ -61,6 +65,7 @@ public:
     void syncNow() { sync_.syncNow(); }
 private:
     System *system_ = nullptr;
+    Updater *updater_ = nullptr;
     SyncEngine sync_;
     bool online_ = false, finding_ = false, banner_ = false, settingsSent_ = false;
     Preferences settings_; // The last ones the phone heard.
@@ -76,6 +81,7 @@ private:
     int64_t nextLocal_ = PhoneNotice::localNotice, nextSms_ = 1;
     uint32_t now_ = 0;
     void send(const std::string &message);
+    void answer(const std::string &message) { if (!message.empty()) send(message); }
     void notify(const json::Value &m);
     void insert(const PhoneNotice &notice);
     void smsResult(const json::Value &m);

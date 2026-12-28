@@ -1,3 +1,4 @@
+#include <hal/usb_serial_jtag_ll.h>
 #include <Arduino.h>
 #include <lvgl.h>
 #include <esp_heap_caps.h>
@@ -7,6 +8,7 @@
 #include "hal/gps.h"
 #include "hal/bluetooth.h"
 #include "hal/phone.h"
+#include "hal/update.h"
 #include "hal/memory_probe.h"
 #ifdef PDA_CHAT
 #include "hal/chat_model.h"
@@ -19,9 +21,8 @@
 static pda::System systemState;
 static pda::Shell shell;
 static pda::Companion companion;
+static pda::Updater updater;
 static bool ready = false;
-extern const uint8_t emojiStart[] asm("_binary_data_ui_emoji_bin_start");
-extern const uint8_t emojiEnd[] asm("_binary_data_ui_emoji_bin_end");
 static void dispatch(const pda::InputEvent &event) {
     if (!pda::hal::wakeScreen()) shell.handle(event);
 }
@@ -51,10 +52,20 @@ static void gameStatus(unsigned i) {
         (unsigned long)pda::crc32(reinterpret_cast<const uint8_t *>(g.undoMarks.data()),g.undoMarks.size()),
         (unsigned long)g.undoScore,(unsigned long)g.undoMoves,unsigned(g.undoStatus),unsigned(g.undoCursor),(unsigned long)g.seed);
 }
+// A packet that arrives while the system restarts is left in the USB's buffer with no
+// interrupt to announce it, and the port then takes nothing more. Take it out here.
+static void serialUnblock() {
+    static uint32_t waiting = 0;
+    if (Serial.available() || !usb_serial_jtag_ll_rxfifo_data_available()) { waiting = 0; return; }
+    if (!waiting) { waiting = millis() | 1; return; }
+    if (uint32_t(millis() - waiting) < 500) return;
+    uint8_t dropped[64]; usb_serial_jtag_ll_read_rxfifo(dropped, sizeof dropped); waiting = 0;
+}
 static void serialService() {
+    serialUnblock();
     static String line;
     static bool reported = false;
-    if (Serial && !reported) { Serial.println("PDA 0.2 / T-Deck original"); status(); reported = true; }
+    if (Serial && !reported) { Serial.printf("PDA %s / T-Deck original\n", updater.version().c_str()); status(); reported = true; }
     if (!Serial) reported = false;
     int budget = 128;
     while (Serial.available() && --budget > 0) {
@@ -127,6 +138,8 @@ static void serialService() {
             } else if(line.startsWith("PDA BT SELECT ")) {
                 Serial.println(pda::hal::bluetoothRemote().selectPeer(line.c_str()+14)?"BT SELECT OK":"BT SELECT ERROR");
             }
+            else if (line == "PDA UPDATE") pda::hal::updateReport();
+            else if (line == "PDA ASSETS") Serial.printf("ASSETS OK=%d BYTES=%u MAP=%d\n", pda::hal::assets().verify(), unsigned(pda::hal::assets().size()), pda::maps::available());
             else if (line == "PDA PHONE") pda::hal::phoneReport();
             else if (line == "PDA GPS") pda::hal::gpsReport();
             else if (line == "PDA MAP") {
@@ -179,6 +192,7 @@ static void serialService() {
     }
 }
 void setup() {
+    pda::hal::updateBegin(updater);
     Serial.begin(115200);
     ready = pda::hal::begin();
     if (ready) {
@@ -192,9 +206,12 @@ void setup() {
         shell.setChatClassifier(pda::hal::chatClassify);
         shell.requests().decode(pda::hal::readSmall("requests"));
 #endif
-        companion.begin(systemState);
+        companion.begin(systemState); companion.setUpdater(updater); shell.setUpdater(updater);
         shell.setPhone(companion, pda::hal::phoneControl());
-        if (!pda_emoji_begin(emojiStart, size_t(emojiEnd - emojiStart))) Serial.println("PDA: emojis indisponiveis");
+        size_t emojiBytes = 0; const uint8_t *emoji = nullptr;
+        if (pda::hal::assetsBegin()) emoji = pda::hal::assets().part("emoji", emojiBytes);
+        if (!pda_emoji_begin(emoji, emojiBytes)) Serial.println("PDA: emojis indisponiveis");
+        if (!pda::maps::load(pda::hal::assets())) Serial.println("PDA: mapa indisponivel");
         shell.setEmojiRecent(pda::hal::readSmall("emoji"));
         shell.begin(pda::hal::touchAvailable(), systemState);
         shell.setBatteryStats(pda::hal::readBattery());
@@ -244,6 +261,12 @@ void loop() {
 #ifdef PDA_CHAT
         if (shell.requests().takeChanged()) pda::hal::writeSmall("requests", shell.requests().encode());
 #endif
+        if (companion.online()) pda::hal::updateConfirm();
+#ifdef PDA_HANG_TEST
+        while (millis() > 20000) {}
+#endif
+        if (pda::hal::updateExpired()) { systemState.save(); pda::hal::updateRollback(); }
+        if (shell.takeRestart() && (systemState.save() || !systemState.dirty())) ESP.restart();
         lv_timer_handler();
         pda::hal::powerTick();
         serialService();

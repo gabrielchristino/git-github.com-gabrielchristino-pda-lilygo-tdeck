@@ -103,8 +103,14 @@ em `build/`.
 
 - O T-Deck medido tem flash de 16 MB e heap PSRAM de cerca de 8 MiB. DMA, pilhas
   e certas operações precisam da SRAM interna; ela não é somável livremente à PSRAM.
-- O firmware usa uma única aplicação factory de 12,5 MiB, sem OTA. NVS e LittleFS
-  mantêm endereços. Atualizar o app não requer apagar a flash ou o filesystem.
+- A flash tem duas cópias do sistema e uma partição de mapa e emojis. NVS e LittleFS
+  mantêm endereços. Atualizar não requer apagar a flash ou o filesystem.
+- `esp_ota_mark_app_invalid_rollback_and_reboot()` deixou o aparelho travado; um
+  reinício simples antes da confirmação já faz o bootloader voltar à versão anterior.
+- Dados que chegam pela USB durante o reinício travavam a serial até o próximo reset;
+  `serialUnblock()` em `src/main.cpp` os descarta.
+- O Android usa intervalo Bluetooth de 50 ms; pedir 15 ms durante um envio grande
+  o deixou quatro vezes mais rápido.
 - Em ensaios com mapa/Bluetooth, restaram cerca de 7,20 MiB de PSRAM; o maior
   bloco contíguo chegou a 6,50 MiB. Uma reserva de 4,5 MiB passou nesses ensaios,
   mas não é um orçamento garantido para um gerador de linguagem.

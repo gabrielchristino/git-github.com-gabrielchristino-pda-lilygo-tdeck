@@ -14,6 +14,7 @@ namespace bleTest {
 std::vector<ble_addr_t> bonds,allowedPeers;
 std::vector<std::string> events;
 std::vector<Report> reports;
+std::vector<Update> updates;
 ble_addr_t allowed={};
 bool whitelistFail=false,allocationFail=false;
 }
@@ -70,6 +71,8 @@ static void phoneTests(pda::BluetoothRemote remote) {
     connect(other,false,false); assert(server.lastDisconnectHandle==61); disconnect(other); assert(phoneConnected());
     bleTest::reports.clear(); const std::string text(300,'z'); assert(phoneSend(text.data(),text.size())==300);
     assert(bleTest::reports.size()==3 && bleTest::reports[0].connection==60 && bleTest::reports[0].attribute==51 && bleTest::reports[0].value.size()==128);
+    int rssi=0,interval=0; phoneRadio(rssi,interval); assert(rssi==-50 && interval==50);
+    bleTest::updates.clear(); phoneHurry(true); phoneHurry(false); assert(bleTest::updates.size()==2 && bleTest::updates[0].connection==60 && bleTest::updates[0].params.itvl_max==12 && bleTest::updates[1].params.itvl_max==40);
     bleTest::allocationFail=true; assert(phoneSend("a",1)==0); bleTest::allocationFail=false;
     // Dropped when it does not prove itself; kept when it does.
     drops=server.disconnects; wait(15000); assert(server.disconnects>drops && server.lastDisconnectHandle==60); disconnect(app); assert(!phoneConnected());

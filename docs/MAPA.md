@@ -114,7 +114,7 @@ Isso consulta uma única região no Overpass e guarda JSON de origem em
 python tools/maps/build_pinheiros.py
 ```
 
-Saídas: `src/core/map_data.inc` e `data/maps/pinheiros.json`. O segundo registra
+Saídas (o mapa vai para `assets.bin`, fora do firmware): `src/core/map_data.inc` e `data/maps/pinheiros.json`. O segundo registra
 limites, timestamp OSM, consulta, tolerância e SHA-256 da fonte. A conversão não
 produz imagens. Depois, compilar e gravar somente o aplicativo com o fluxo normal.
 

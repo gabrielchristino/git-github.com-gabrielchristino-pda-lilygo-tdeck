@@ -36,9 +36,10 @@ Assistente. Cada aplicativo tem sua cor na barra superior, com seta de voltar.
 [Guia de uso](docs/GUIA.md) · [Ecossistema com celular e relógio](docs/ECOSSISTEMA.md) · [Persistência](docs/PERSISTENCIA.md) ·
 [Validação](VALIDACAO.md) · [Arquitetura](docs/ARQUITETURA.md)
 
-[Uso de memória](docs/MEMORIA.md) e [partições sem OTA](docs/PARTICOES.md):
-16 MB de flash, aproximadamente 8 MiB de PSRAM e 12,5 MiB reservados ao firmware.
-O aplicativo atual usa 5.573.997 bytes (42,5% dessa partição).
+[Atualização pelo celular](docs/OTA.md): versões novas chegam por Bluetooth, com volta
+automática à anterior. [Uso de memória](docs/MEMORIA.md) e [partições](docs/PARTICOES.md):
+16 MB de flash, aproximadamente 8 MiB de PSRAM, duas cópias do sistema de 3 MiB
+(1,67 MB em uso) e 6,5 MiB para mapa e emojis.
 
 [Assistente offline](docs/CHAT.md): incluído no firmware padrão `tdeck`, com
 consultas, cadastros e alterações pelos serviços locais do PDA.
@@ -143,10 +144,10 @@ pio run -e tdeck
 ./tools/flash.ps1 -Port COM4 -SkipBuild
 ```
 
-A atualização grava **somente o aplicativo em 0x10000**, preservando o mapa de
+A atualização por cabo grava o sistema, e o mapa com os emojis se mudaram, preservando
 partições, bootloader e arquivos do PDA. O script confere primeiro o layout
-instalado e exige salvamento confirmado. Para migrar o layout antigo com dois
-slots de firmware, use uma vez:
+instalado e exige salvamento confirmado. Para migrar de um layout
+anterior, use uma vez:
 
 ```powershell
 python -m pip install --target .pio-tools/flash -r tools/requirements-flash.txt

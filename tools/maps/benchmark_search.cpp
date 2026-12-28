@@ -2,9 +2,13 @@
 #include "pda/map.h"
 #include <chrono>
 #include <cstdio>
+#include <fstream>
+#include <iterator>
 int main() {
     using namespace pda::maps;
     const char *queries[]={"nacoes unidas","hebe camargo","rua","pinheiros","zzzzzzzz"};
+    std::ifstream file("build/assets.bin",std::ios::binary); std::vector<uint8_t> data((std::istreambuf_iterator<char>(file)),{});
+    pda::Assets assets; if(!assets.open(data.data(),data.size()) || !load(assets)) return 1;
     std::vector<SearchResult> results;
     size_t checksum=0;
     const auto start=std::chrono::steady_clock::now();

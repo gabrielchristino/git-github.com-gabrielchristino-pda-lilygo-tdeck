@@ -3,7 +3,7 @@
 [Aprendizados de memória e IA local](APRENDIZADOS.md), incluindo
 reservas verificadas de 2,5–4,5 MiB e os custos do mapa e salvamento.
 
-**Atualização de 04/11/2026:** o [layout sem OTA](PARTICOES.md) amplia a partição
+**Atualização de 04/11/2026:** o [layout de então](PARTICOES.md) amplia a partição
 do aplicativo para 13.107.200 bytes (12,5 MiB). A compilação atual usa 5.448.133
 bytes (41,6%), com 7.659.067 bytes livres. As medições abaixo são históricas,
 anteriores à mudança de partições.
@@ -87,7 +87,7 @@ Push-Location build/preview
 Pop-Location
 pio run -e tdeck
 python tools/memory_report.py --baseline-flash 6517669
-g++ -O2 -std=c++11 -I include tools/maps/benchmark_search.cpp src/core/map.cpp -o build/search_benchmark.exe
+g++ -O2 -std=c++11 -I include tools/maps/benchmark_search.cpp src/core/map.cpp src/core/map_addresses.cpp src/core/assets.cpp -o build/search_benchmark.exe
 ./build/search_benchmark.exe
 ```
 
@@ -126,7 +126,7 @@ inteiras idênticas encontrou apenas 8 bytes reaproveitáveis.
 
 Mover bases para SD mudaria o requisito de funcionamento sem cartão. Reduzir
 o recorte ou simplificar mais as linhas e apoios mudaria cobertura ou precisão.
-A ampliação da partição já foi realizada no [layout sem OTA](PARTICOES.md);
+A ampliação da partição foi realizada em 04/11/2026; desde 28/12/2026 o mapa e os emojis têm [partição própria](PARTICOES.md);
 ela libera margem para o aplicativo, sem reduzir o binário.
 
 A imagem foi instalada na COM4 com hash verificado. A validação por USB e

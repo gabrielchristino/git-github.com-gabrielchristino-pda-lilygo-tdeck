@@ -17,7 +17,14 @@ target_include_directories(pda_calendar_test PRIVATE ../../include)
 file(GLOB PDA_UI CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/../../src/ui/*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/../../src/ui/*.c")
 file(GLOB PDA_APPS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/../../src/apps/*.cpp")
 add_executable(pda_preview main.cpp ${PDA_CORE} ${PDA_UI} ${PDA_APPS})
-target_compile_definitions(pda_preview PRIVATE PDA_EMOJI_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../../data/ui/emoji.bin")
+set(PDA_ASSETS "${CMAKE_CURRENT_BINARY_DIR}/assets.bin")
+add_custom_command(OUTPUT "${PDA_ASSETS}"
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/../assets/build_assets.py" "${PDA_ASSETS}"
+    COMMAND "${CMAKE_COMMAND}" -E touch "${PDA_ASSETS}"
+    DEPENDS ../assets/build_assets.py ../../include/pda/assets.h ../../include/pda/map.h ../../src/core/map_data.inc ../../src/core/map_addresses.inc ../../data/ui/emoji.bin
+    VERBATIM)
+target_sources(pda_preview PRIVATE "${PDA_ASSETS}")
+target_compile_definitions(pda_preview PRIVATE PDA_ASSETS_PATH="${PDA_ASSETS}")
 if(PDA_CHAT_PREVIEW)
     target_compile_definitions(pda_preview PRIVATE PDA_CHAT=1 PDA_CHAT_MODEL_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../../data/ai/intent_pt.bin")
 endif()

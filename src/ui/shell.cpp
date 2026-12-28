@@ -43,6 +43,7 @@ void Shell::begin(bool touchReady, System &system) {
     lv_obj_set_style_bg_color(footer_, lv_color_hex(style::card), 0); lv_obj_set_style_bg_opa(footer_, LV_OPA_COVER, 0);
     lv_label_set_text(footer_, "");
     workspace_.reset(new Workspace(system, body_, footer_, focus_));
+    if (updater_) workspace_->setVersion(updater_->version());
     const auto saved = system.state.session;
     if (!saved.home && saved.app >= 0 && size_t(saved.app) < appCount) showApp(apps[saved.app]);
     else showHome();
@@ -130,13 +131,14 @@ void Shell::alertClicked(lv_event_t *event) {
 }
 void Shell::handle(const InputEvent &input) {
     InputEvent event = input;
-    ++events_;
+    ++events_; lastInput_ = system_->now();
 #ifdef PDA_CHAT
     used_ = true;
 #endif
     // Notifications consume input before an app can forward it to a remote host.
     if (alert_) { if (event.action == Action::Activate || event.action == Action::Home || event.action == Action::Backspace) system_->dismissNotification(); return; }
     if (call_) { handleCall(event); return; }
+    if (update_) { handleUpdate(event); return; }
     if (emoji_) { handleEmoji(event); return; }
     if (emojiShortcut(event)) return;
 #ifdef PDA_CHAT
@@ -242,10 +244,10 @@ void Shell::tick() {
         snprintf(clock, sizeof(clock), "%02d:%02d", local.hour, local.minute);
     }
     if (strcmp(lv_label_get_text(time_), clock)) lv_label_set_text(time_, clock);
-    if (pendingBack_) { pendingBack_ = false; if (!alert_ && !call_) goBack(); }
+    if (pendingBack_) { pendingBack_ = false; if (!alert_ && !call_ && !update_) goBack(); }
     if (pendingHome_) { pendingHome_ = false; pendingItem_ = -1; if (current_) { showHome(); system_->save(); } }
     else if (pendingItem_ >= 0) { const int item = pendingItem_; pendingItem_ = -1; if (!current_) openHomeItem(size_t(item)); }
-    tickOverlays(); tickEmoji();
+    tickOverlays(); tickEmoji(); tickUpdate();
 #ifdef PDA_CHAT
     morningSummary();
     if (current_ && current_->id == AppId::Chat) tickChat();
@@ -264,6 +266,7 @@ void Shell::tick() {
         const bool full=current_ && (current_->id==AppId::Map || (current_->id==AppId::Games && system_->state.session.document>=1 && system_->state.session.document<=games::count));
         if(full!=immersive_) layout(full);
         if (workspace_->takeEmojiRequest()) openEmoji();
+        if (workspace_->takeUpdateRequest()) openUpdate();
         if (workspace_->takeDiagnosticRequest()) for (size_t i = 0; i < appCount; ++i) if (apps[i].id == AppId::InputTest) { showApp(apps[i]); return; }
         if(workspace_->takeHomeRequest()) { showHome(); system_->save(); }
     } else if (!current_) refreshHome();

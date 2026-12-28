@@ -1,4 +1,4 @@
-"""Flash the PDA application; explicitly migrate the legacy OTA layout with backup."""
+"""Flash the PDA by USB: first copy, map and emoji; explicitly migrate the older layouts with backup."""
 import argparse
 import hashlib
 import json
@@ -9,6 +9,8 @@ import time
 from datetime import datetime
 from contextlib import ExitStack
 from types import SimpleNamespace
+
+import version
 
 ROOT = Path(__file__).resolve().parents[1]
 FLASH_SIZE = 0x1000000
@@ -23,6 +25,13 @@ LEGACY = [NVS, (1, 0, 0xE000, 0x2000, 'otadata', 0),
           (0, 0x10, APP_OFFSET, 0x640000, 'app0', 0),
           (0, 0x11, 0x650000, 0x640000, 'app1', 0), FILES, COREDUMP]
 SINGLE = [NVS, (0, 0, APP_OFFSET, 0xC80000, 'factory', 0), FILES, COREDUMP]
+# Two copies of the firmware, for the updates from the phone, and the map and emoji apart.
+OTADATA_OFFSET = 0xE000
+OTA = [NVS, (1, 0, OTADATA_OFFSET, 0x2000, 'otadata', 0),
+       (0, 0x10, APP_OFFSET, 0x300000, 'app0', 0),
+       (0, 0x11, 0x310000, 0x300000, 'app1', 0),
+       (1, 0x40, 0x610000, 0x680000, 'assets', 0), FILES, COREDUMP]
+ASSETS = OTA[4]
 
 
 def partitions(payload):
@@ -43,15 +52,17 @@ def partitions(payload):
     raise ValueError('Partition table has no valid MD5 record')
 
 
-def validate(target, installed, firmware_size, migrate):
-    if target != SINGLE:
-        raise ValueError('Build does not use the expected single factory layout; rebuild first')
-    if not 0 < firmware_size <= SINGLE[1][3]:
+def validate(target, installed, firmware_size, assets_size, migrate):
+    if target != OTA:
+        raise ValueError('Build does not use the expected layout with two copies; rebuild first')
+    if not 0 < firmware_size <= OTA[2][3]:
         raise ValueError('Firmware size exceeds the application partition or is empty')
-    if installed != SINGLE:
+    if not 0 < assets_size <= ASSETS[3]:
+        raise ValueError('Map and emoji exceed their partition or are empty')
+    if installed != OTA:
         if not migrate:
             raise ValueError('Installed partition table differs. Use -MigratePartitions for the backed-up migration')
-        if installed != LEGACY:
+        if installed not in (LEGACY, SINGLE):
             raise ValueError('Unknown installed layout; migration refused without writing')
 
 
@@ -90,9 +101,16 @@ def main():
     build = ROOT / '.pio/build' / args.environment
     firmware = build / 'firmware.bin'
     table = build / 'partitions.bin'
+    bootloader = build / 'bootloader.bin'
+    assets = ROOT / 'build/assets.bin'
+    # Selects the first copy, where the cable always writes.
+    first_copy = args.esptool.resolve().parents[1] / 'framework-arduinoespressif32/tools/partitions/boot_app0.bin'
+    if first_copy.stat().st_size != 0x2000:
+        raise ValueError('Unexpected boot selection file')
     target = partitions(table.read_bytes())
     # Reject a stale/wrong build before touching the device.
-    validate(target, SINGLE, firmware.stat().st_size, False)
+    validate(target, OTA, firmware.stat().st_size, assets.stat().st_size, False)
+    print('Version ' + version.describe(firmware.read_bytes())['version'], flush=True)
     stamp = datetime.now().strftime('%Y%m%d-%H%M%S-%f')
     directory = ROOT / ('backups' if args.migrate_partitions else 'build') / ('flash-' + stamp)
     directory.mkdir(parents=True, exist_ok=False)
@@ -147,6 +165,8 @@ def main():
                     encrypt=False, encrypt_files=None, erase_all=False, verify=False,
                     ignore_flash_encryption_efuse_setting=False)
                 getattr(esptool, name)(loader, options)
+        elif name == 'md5':
+            return loader.flash_md5sum(*values)
         elif name != 'run':
             raise ValueError('Unexpected esptool operation: ' + name)
         if after == 'hard_reset':
@@ -156,7 +176,7 @@ def main():
         installed_path = directory / 'installed-partitions.bin'
         run('read_flash', TABLE_OFFSET, 0x1000, installed_path)
         installed = partitions(installed_path.read_bytes())
-        validate(target, installed, firmware.stat().st_size, args.migrate_partitions)
+        validate(target, installed, firmware.stat().st_size, assets.stat().st_size, args.migrate_partitions)
         protected = []
         if args.migrate_partitions:
             backup = directory / 'flash-before.bin'
@@ -166,8 +186,7 @@ def main():
             if len(payload) != FLASH_SIZE or partitions(payload[TABLE_OFFSET:TABLE_OFFSET + 0x1000]) != installed:
                 raise RuntimeError('Incomplete or inconsistent flash backup; migration cancelled')
             run('verify_flash', 0, backup)
-            for name, start, end in [('bootloader', 0, TABLE_OFFSET),
-                                     ('configuration', 0x9000, APP_OFFSET),
+            for name, start, end in [('configuration', 0x9000, OTADATA_OFFSET),
                                      ('documents-coredump', DATA_OFFSET, FLASH_SIZE)]:
                 path = directory / (name + '.bin')
                 path.write_bytes(payload[start:end])
@@ -184,8 +203,17 @@ def main():
             (directory / 'firmware-after.bin').write_bytes(firmware.read_bytes())
         addresses = []
         if args.migrate_partitions:
+            # The way back from a bad version is the bootloader's work: it must be the one of this build.
+            if not payload.startswith(bootloader.read_bytes()):
+                addresses.extend(['0x0', str(bootloader)])
             addresses.extend([hex(TABLE_OFFSET), str(table)])
-        addresses.extend([hex(APP_OFFSET), str(firmware)])
+        addresses.extend([hex(OTADATA_OFFSET), str(first_copy), hex(APP_OFFSET), str(firmware)])
+        # Map and emoji rarely change: compare before spending a minute on them.
+        content = assets.read_bytes()
+        if run('md5', ASSETS[2], len(content)) != hashlib.md5(content).hexdigest():
+            addresses.extend([hex(ASSETS[2]), str(assets)])
+        else:
+            print('Map and emoji already installed', flush=True)
         write_started = True
         run('write_flash', '-z', '--flash_mode', 'keep', '--flash_freq', 'keep',
             '--flash_size', 'keep', *addresses)

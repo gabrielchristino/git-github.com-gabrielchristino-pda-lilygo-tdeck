@@ -5,8 +5,10 @@
 //   edit SEED   one random change made on the PDA
 //   clock UTC | code CODE | reset (new connection) | restart (power cycle)
 //   dump        the records, one JSON per line
+//   update      state, size and CRC of the received system version
 #include "pda/companion.h"
 #include "host_crypto.h"
+#include "pda/crc32.h"
 #include <cstdio>
 #include <cstdlib>
 #include <iostream>
@@ -31,11 +33,21 @@ public:
     void alert() override {}
     void stopAlert() override {}
 };
+class Slot : public UpdateTarget {
+public:
+    std::vector<uint8_t> data; bool selected = false;
+    size_t capacity() override { return 0x300000; }
+    bool begin(size_t) override { data.clear(); selected = false; return true; }
+    bool write(const uint8_t *p, size_t n) override { data.insert(data.end(), p, p + n); return true; }
+    bool finish() override { return selected = true; }
+    void cancel() override { data.clear(); }
+};
 struct Device {
+    Slot slot; Updater updater;
     Memory memory; Clock clock; std::unique_ptr<System> sys; std::unique_ptr<Companion> phone;
     HostCrypto crypto; SecureLink link; uint32_t now = 0; bool authenticated = false;
     Device() { boot(); }
-    void boot() { sys.reset(new System); phone.reset(new Companion); now = 0; sys->begin(&memory, &clock, 0); phone->begin(*sys); link.reset(); authenticated = false; }
+    void boot() { sys.reset(new System); phone.reset(new Companion); now = 0; sys->begin(&memory, &clock, 0); phone->begin(*sys); updater = Updater(); updater.begin(slot, "v0.3.0"); phone->setUpdater(updater); link.reset(); authenticated = false; }
     void send(const std::string &text) { std::cout << "> " << text << "\n"; }
     void flush() { std::string m; while (phone->next(m)) send(link.seal(m)); }
     void line(const std::string &text) {
@@ -93,6 +105,7 @@ int main() {
         else if (name == "reset") { d.phone->disconnected(); d.link.reset(); d.authenticated = false; }
         else if (name == "restart") d.boot();
         else if (name == "dump") d.dump();
+        else if (name == "update") std::cout << int(d.updater.state()) << " " << d.updater.incoming() << " " << d.slot.selected << " " << d.slot.data.size() << " " << crc32(d.slot.data.data(), d.slot.data.size()) << "\n";
         std::cout << "." << std::endl;
     }
 }

@@ -1,6 +1,6 @@
 # Usar o mapa de outra região
 
-O mapa é incorporado ao firmware durante a compilação. Hoje, trocar a região
+O mapa vai para o arquivo `assets.bin`, gravado pelo cabo em partição própria. Hoje, trocar a região
 é um procedimento de desenvolvimento: escolher um recorte, gerar os vetores no
 computador, ajustar a projeção e recompilar. Não há importação de mapas pelo
 menu, USB ou cartão SD. O download exige internet no computador; depois de
@@ -72,7 +72,7 @@ python tools/maps/build_pinheiros.py --download --source build/maps/minha-regiao
 
 O script usa a caixa configurada para consultar o Overpass e gera:
 
-- `src/core/map_data.inc`: vetores e índice de busca usados pelo firmware.
+- `src/core/map_data.inc`: vetores e índice de busca, que `tools/assets/build_assets.py` põe em `assets.bin`.
 - `data/maps/pinheiros.json`: região, limites, origem, consulta e hash da fonte.
 - `build/maps/minha-regiao-osm.json`: resposta original, excluída do Git.
 
@@ -113,7 +113,7 @@ bool validateAddressData() { return true; }
 } }
 ```
 
-O arquivo `map_addresses.inc` deixa de ser compilado por esse módulo. Ajuste
+O conteúdo de `map_addresses.inc` continua em `assets.bin`, sem uso. Ajuste
 a ajuda e o exemplo de busca em `src/apps/map.cpp` para informar que essa
 versão pesquisa somente ruas, removendo a indicação de numeração IBGE.
 Guarde a versão original no Git para poder restaurá-la depois.
@@ -155,7 +155,7 @@ essa situação. A opção A dispensa essa adaptação.
 pio run -e tdeck
 ```
 
-Confira o tamanho final: a partição atual do aplicativo tem 6.553.600 bytes.
+Confira o tamanho de `assets.bin`: a partição tem 6.815.744 bytes.
 Se exceder, reduza a área ou reveja a base de numeração. Não aumente a partição
 sem planejar a migração dos dados do aparelho.
 
@@ -172,8 +172,8 @@ de partições do PDA-OS:
 ./tools/flash.ps1 -Port COM4 -SkipBuild
 ```
 
-Troque `COM4` pela porta real. Esse script atualiza somente o aplicativo;
-não é um instalador inicial de bootloader e partições. No mapa, pressione **C**
+Troque `COM4` pela porta real. Esse script grava o sistema e o
+`assets.bin` mudado; mapa novo não chega pelo celular. Não é um instalador inicial. No mapa, pressione **C**
 após a atualização para substituir a vista antiga salva pela nova vista inicial.
 Confira o acompanhamento com GPS real quando houver sinal dentro da região.
 

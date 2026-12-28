@@ -16,8 +16,8 @@ ficar em uso ao mesmo tempo.
 
 No app, a lista de aparelhos abre primeiro; tocar em um abre a tela dele. A do T-Deck
 mostra bateria, última sincronização, notas, alarmes, contatos e o próximo evento, faz o
-T-Deck tocar para ser achado, mesmo com o som desligado, e muda brilho, tempo de tela e som. Com um aparelho só, o
-app abre direto na tela dele.
+T-Deck tocar para ser achado, mesmo com o som desligado, e muda brilho, tempo de tela e som. Também mostra a versão do
+sistema e [atualiza o T-Deck](OTA.md). Com um aparelho só, o app abre direto na tela dele.
 
 ## O que é compartilhado
 

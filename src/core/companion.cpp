@@ -1,4 +1,5 @@
 #include "pda/companion.h"
+#include "pda/assets.h"
 #include "pda/emoji.h"
 #include <algorithm>
 namespace pda {
@@ -44,12 +45,21 @@ bool Companion::next(std::string &message) {
 void Companion::connected(uint32_t, int batteryPercent) {
     out_.clear(); online_ = true; ++revision_; battery_ = batteryPercent; sentBattery_ = -2; finding_ = false; settingsSent_ = false;
     call_ = PhoneCall(); music_ = PhoneMusic(); sync_.connected();
-    send(json::Object().put("t", "ver").put("fw", "PDA-OS").put("hw", "T-Deck").str());
+    // The updates of the app need the version, the assets it reads and what is already waiting for a restart.
+    json::Object version; version.put("t", "ver").put("fw", updater_ ? updater_->version() : "PDA-OS").put("hw", "T-Deck");
+    if (updater_) {
+        version.put("v", updater_->version()).put("assets", assetsFormat);
+        if (!updater_->failed().empty()) version.put("bad", updater_->failed());
+        if (updater_->state() == Updater::State::Ready) version.put("next", updater_->incoming());
+    }
+    send(version.str());
     setBattery(batteryPercent);
     if (smsAccess_ != SmsAccess::None) openSms();
 }
+void Companion::checkUpdate() { if (online_ && updater_) answer(updater_->ask(now_)); }
 void Companion::disconnected() {
     if (!online_) return;
+    if (updater_) updater_->disconnected();
     for (const auto &x : sms_) { box_.result(x.id, SmsMessage::Unknown); post("SMS", "SMS sem confirmação", "Para " + x.name + ". A conexão caiu: confira no celular antes de repetir."); }
     sms_.clear(); online_ = false; finding_ = false; out_.clear(); call_ = PhoneCall(); music_ = PhoneMusic(); sync_.connected(); ++revision_;
 }
@@ -136,6 +146,7 @@ void Companion::setSettings(const json::Value &m) {
     system_->configure(); system_->refreshed();
 }
 void Companion::receive(const std::string &message) {
+    if (online_ && updater_ && !message.empty() && message[0] == 1) { answer(updater_->block(message, now_)); return; } // Raw bytes, for speed.
     json::Value m; if (!online_ || !json::parse(message, m)) return;
     const std::string type = m.text("t"); std::vector<std::string> answers;
     if (sync_.receive(m, answers)) { for (const auto &x : answers) send(x); ++revision_; return; }
@@ -166,12 +177,14 @@ void Companion::receive(const std::string &message) {
     } else if (type == "time") setTime(m);
     else if (type == "phone") { phoneBattery_ = int(m.integer("bat", -1)); ++revision_; }
     else if (type == "cfg") setSettings(m);
+    else if (type == "ota") { if (updater_) answer(updater_->receive(m, now_)); }
     else if (type == "find") {
         if (m.flag("n")) system_->ring("O celular está procurando o T-Deck.", true); else if (system_->timerAlertActive()) system_->dismissNotification();
     }
 }
 void Companion::tick(uint32_t now) {
     now_ = now; if (!online_) return;
+    if (updater_) answer(updater_->tick(now));
     shareSettings();
     for (size_t i = 0; i < sms_.size(); ++i) if (uint32_t(now - sms_[i].since) >= 120000) {
         box_.result(sms_[i].id, SmsMessage::Unknown);

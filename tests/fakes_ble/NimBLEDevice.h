@@ -10,6 +10,7 @@ struct ble_gap_conn_desc {
     uint16_t conn_handle;
     ble_addr_t peer_id_addr;
     struct { bool encrypted,bonded; } sec_state;
+    uint16_t conn_itvl;
 };
 constexpr int BLE_GAP_EVENT_CONNECT=0,BLE_GAP_EVENT_DISCONNECT=1,BLE_GAP_EVENT_ENC_CHANGE=2,BLE_GAP_EVENT_REPEAT_PAIRING=3,BLE_GAP_EVENT_PASSKEY_ACTION=4;
 struct ble_gap_event {

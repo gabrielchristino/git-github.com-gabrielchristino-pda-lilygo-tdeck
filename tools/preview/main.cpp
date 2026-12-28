@@ -156,10 +156,12 @@ static void fontReferenceCaptures() {
     lv_obj_update_layout(lv_scr_act()); auditGameLabels(page,page); save("font-game-symbols.ppm");
 }
 #include "phone_test.h"
+#include "update_test.h"
 int main() {
     lv_init();
-    static std::vector<uint8_t> emojiData; { std::ifstream file(PDA_EMOJI_PATH,std::ios::binary); emojiData.assign(std::istreambuf_iterator<char>(file),{}); }
-    require(pda_emoji_begin(emojiData.data(),emojiData.size())&&pda_emoji_pages()==6,"emoji load");
+    static std::vector<uint8_t> assetData; { std::ifstream file(PDA_ASSETS_PATH,std::ios::binary); assetData.assign(std::istreambuf_iterator<char>(file),{}); }
+    static pda::Assets assets; size_t emojiBytes=0; require(assets.open(assetData.data(),assetData.size())&&pda::maps::load(assets),"assets load");
+    const auto *emoji=assets.part("emoji",emojiBytes); require(pda_emoji_begin(emoji,emojiBytes)&&pda_emoji_pages()==6,"emoji load");
     auditGameCorpus(); static lv_color_t pixels[320*40]; static lv_disp_draw_buf_t buffer;
     lv_disp_draw_buf_init(&buffer,pixels,nullptr,320*40);
     static lv_disp_drv_t display; lv_disp_drv_init(&display); display.hor_res=320; display.ver_res=240;
@@ -827,7 +829,7 @@ int main() {
     pda::System chatReboot;require(chatReboot.begin(&memory,&platform,0)==pda::LoadResult::Loaded,"chat session remains compatible with original storage schema");
     puts("chat: real model, keyboard/touch, note confirmation, transient history and storage compatibility OK");
 #endif
-    phoneTests();
+    phoneTests(); updateTests();
     fontReferenceCaptures();
     unsigned unique=0; for(const auto &entry:checkedGlyphs) unique+=unsigned(entry.second.size());
     fprintf(glyphReport,"# %u unique font/codepoint pairs; %u glyph checks; %u visible labels; zero missing/clipped glyphs\n",unique,glyphChecks,labelChecks);

@@ -451,6 +451,7 @@ void Workspace::execute(Command command, int argument) {
     }
     case Command::Emoji: fieldFocus(v.field, true); emojiRequested_ = true; break;
     case Command::Diagnostic: diagnosticRequested_ = true; break;
+    case Command::Update: updateRequested_ = true; break;
     case Command::SetClock: editor(Form::Clock, false); break;
     case Command::EditSettings: editor(Form::Settings, false); break;
     case Command::Stopwatch: sys_.toggleStopwatch(); render(); break;

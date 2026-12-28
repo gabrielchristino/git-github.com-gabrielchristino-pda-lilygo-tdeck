@@ -4,7 +4,35 @@
 #include <cmath>
 
 namespace pda { namespace maps {
-#include "map_data.inc"
+const Point *points=nullptr;
+const Feature *features=nullptr;
+size_t pointCount=0,featureCount=0,spatialIdCount=0;
+Bounds coverage={0,0,0,0};
+int gridMeters=1,gridColumns=0,gridRows=0;
+const SpatialCell *spatialCells=nullptr;
+const uint16_t *spatialIds=nullptr;
+static FlashStrings mapNames={nullptr,nullptr,0,0};
+static bool loaded=false;
+bool available() { return loaded; }
+bool load(const Assets &assets) {
+    // Origin, coverage, grid and the number of names of each table.
+    size_t count=0,cells=0,blocks=0;
+    const auto *meta=assets.table<int32_t>("meta",count);
+    loaded=false; featureCount=pointCount=spatialIdCount=0; mapNames.count=0;
+    if(!meta || count!=11 || meta[0]!=int32_t(std::lround(originLat*1e6)) || meta[1]!=int32_t(std::lround(originLon*1e6)) ||
+        meta[6]<=0 || meta[7]<=0 || meta[8]<=0 || meta[9]<=0) return false;
+    const auto *names=assets.part("names",mapNames.bytes);
+    const auto *nameBlocks=assets.table<FlashOffset24>("nameblk",blocks);
+    points=assets.table<Point>("points",pointCount);
+    const auto *found=assets.table<Feature>("features",count);
+    spatialCells=assets.table<SpatialCell>("cells",cells);
+    spatialIds=assets.table<uint16_t>("ids",spatialIdCount);
+    if(!names || !nameBlocks || !points || !found || !spatialCells || !spatialIds || cells!=size_t(meta[7])*size_t(meta[8]) ||
+        blocks*16<size_t(meta[9]) || !loadAddresses(assets,size_t(meta[10]))) return false;
+    coverage={meta[2],meta[3],meta[4],meta[5]}; gridMeters=meta[6]; gridColumns=meta[7]; gridRows=meta[8];
+    mapNames.data=names; mapNames.blocks=nameBlocks; mapNames.count=size_t(meta[9]);
+    features=found; featureCount=count; return loaded=true;
+}
 std::string featureName(uint32_t name) { return mapNames.get(name); }
 namespace {
 constexpr double pi = 3.14159265358979323846;
@@ -23,7 +51,7 @@ void unproject(Coord p, double &lat, double &lon) { lat = originLat-p.y/my; lon 
 bool contains(Coord p) { return p.x>=coverage.minX && p.x<=coverage.maxX && p.y>=coverage.minY && p.y<=coverage.maxY; }
 void queryFeatures(const Bounds &b,std::vector<uint32_t> &out) {
     out.clear();
-    if(b.minX>b.maxX || b.minY>b.maxY || b.maxX<coverage.minX || b.minX>coverage.maxX ||
+    if(!loaded || b.minX>b.maxX || b.minY>b.maxY || b.maxX<coverage.minX || b.minX>coverage.maxX ||
         b.maxY<coverage.minY || b.minY>coverage.maxY) return;
     const int x0=(std::max(b.minX,coverage.minX)-coverage.minX)/gridMeters;
     const int x1=(std::min(b.maxX,coverage.maxX)-coverage.minX)/gridMeters;

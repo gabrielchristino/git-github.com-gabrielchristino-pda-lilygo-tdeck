@@ -1,4 +1,5 @@
 #pragma once
+#include "pda/crc32.h"
 #include "pda/model.h"
 
 namespace pda {
@@ -12,7 +13,6 @@ public:
     virtual bool initialize() { return false; }
     virtual const char *description() const = 0;
 };
-uint32_t crc32(const uint8_t *data, size_t length);
 bool encodeSnapshot(const State &state, uint64_t generation, std::vector<uint8_t> &data);
 bool decodeSnapshot(const std::vector<uint8_t> &data, State &state, uint64_t &generation);
 enum class LoadResult { Fresh, Loaded, Recovered, Corrupt, Unavailable };

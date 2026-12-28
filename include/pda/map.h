@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include <vector>
 #include <string>
+#include "pda/assets.h"
 #include "pda/flash_records.h"
 
 namespace pda { namespace maps {
@@ -22,17 +23,21 @@ struct Feature {
 #pragma pack(pop)
 static_assert(sizeof(Feature) == 16, "Compact map feature flash layout");
 struct Bounds { int32_t minX, minY, maxX, maxY; };
-extern const Point points[];
-extern const Feature features[];
+// The tables stay in the assets partition. Without it there are no features and
+// nothing is found; available() tells the screens why.
+bool load(const Assets &assets);
+bool available();
+extern const Point *points;
+extern const Feature *features;
 // Name IDs refer to bounded, lossless flash string blocks.
 std::string featureName(uint32_t name);
-extern const size_t pointCount, featureCount;
-extern const Bounds coverage;
+extern size_t pointCount, featureCount;
+extern Bounds coverage;
 struct SpatialCell { uint32_t first,count; };
-extern const int gridMeters,gridColumns,gridRows;
-extern const SpatialCell spatialCells[];
-extern const uint16_t spatialIds[];
-extern const size_t spatialIdCount;
+extern int gridMeters,gridColumns,gridRows;
+extern const SpatialCell *spatialCells;
+extern const uint16_t *spatialIds;
+extern size_t spatialIdCount;
 void queryFeatures(const Bounds &bounds,std::vector<uint32_t> &indices);
 struct SearchResult { uint32_t feature; Coord point; };
 // Street names only: no house-number geocoding or network requests.
@@ -47,6 +52,7 @@ struct AddressResult {
 // numbers. Empty results never fall back to a fabricated house position.
 bool searchApproximateAddresses(const std::string &query,Coord near,std::vector<AddressResult> &results,size_t limit=3);
 std::string addressStreetName(uint32_t street);
+bool loadAddresses(const Assets &assets,size_t nameCount); // Called by load().
 bool validateAddressData();
 struct RenderStats {
     uint32_t geometryBuilds=0, lastBuildMs=0, candidates=0, strokes=0;

@@ -10,28 +10,8 @@
 
 namespace pda {
 namespace {
-std::string trim(const std::string &s) {
-    const auto a=s.find_first_not_of(" \r\n\t");
-    return a==std::string::npos?"":s.substr(a,s.find_last_not_of(" \r\n\t")-a+1);
-}
-// Fold Portuguese accents without changing the original argument payload.
-std::string fold(const std::string &s) {
-    std::string out;
-    for (size_t i=0;i<s.size();++i) {
-        unsigned char c=s[i];
-        if (c==0xc3 && i+1<s.size()) {
-            const unsigned char d=s[++i];
-            if ((d>=0x80 && d<=0x85)||(d>=0xa0 && d<=0xa5)) out+='a';
-            else if (d==0x87 || d==0xa7) out+='c';
-            else if ((d>=0x88 && d<=0x8b)||(d>=0xa8 && d<=0xab)) out+='e';
-            else if ((d>=0x8c && d<=0x8f)||(d>=0xac && d<=0xaf)) out+='i';
-            else if ((d>=0x92 && d<=0x96)||(d>=0xb2 && d<=0xb6)) out+='o';
-            else if ((d>=0x99 && d<=0x9c)||(d>=0xb9 && d<=0xbc)) out+='u';
-            else out+='?';
-        } else out+=c>='A'&&c<='Z'?char(c+32):char(c);
-    }
-    return trim(out);
-}
+inline std::string trim(const std::string &s) {return trimText(s);}
+inline std::string fold(const std::string &s) {return foldText(s);}
 bool starts(const std::string &s,const char *p) { return s.compare(0,std::char_traits<char>::length(p),p)==0; }
 bool word(const std::string &s,const char *w) { return (" "+s+" ").find(std::string(" ")+w+" ")!=std::string::npos; }
 size_t rawOffset(const std::string &raw,size_t normalizedBytes) {
@@ -72,6 +52,7 @@ std::string commandText(std::string raw) {
         {"criar ","cria "},{"crie ","cria "},{"adicionar ","adiciona "},{"adicione ","adiciona "},{"inclua ","adiciona "},{"incluir ","adiciona "},
         {"cadastre ","cria "},{"cadastrar ","cria "},{"registre ","cria "},{"registrar ","cria "},
         {"salvar ","salva "},{"salve ","salva "},{"guardar ","salva "},{"guarde ","salva "},
+        {"nao me deixa esquecer de ","me lembra de "},{"nao me deixe esquecer de ","me lembra de "},{"nao deixa eu esquecer de ","me lembra de "},
         {"anotar ","anota "},{"anote ","anota "},{"mostre ","mostra "},{"exiba ","mostra "},{"visualize ","mostra "},{"consulte ","mostra "},
         {"pesquise ","busca "},{"pesquisar ","busca "},{"encontre ","busca "},{"encontrar ","busca "},
         {"delete ","apaga "},{"remova ","apaga "},{"elimine ","apaga "},{"eliminar ","apaga "},
@@ -107,15 +88,16 @@ std::string commandText(std::string raw) {
 }
 bool noteRequest(const std::string &raw,std::string &payload) {
     auto norm=fold(raw);
-    for(const char *p:{"anota ai que ","anota que ","anota ","nota: "})
+    for(const char *p:{"anota ai que ","anota ai: ","anota ai ","anota isso: ","anota que ","anota: ","anota ","toma nota: ","toma nota ","nota: ",
+        "nova nota: ","nova nota ","nova anotacao: ","nova anotacao ","guarda isso: ","guarda ai: ","salva isso: ","escreve ai: "})
         if(prefixPayload(raw,norm,p,payload)) return true;
     auto head=raw;
-    for(const char *verb:{"cria ","adiciona ","salva ","faz ","faca "}) {
+    for(const char *verb:{"cria ","adiciona ","salva ","faz ","faca ","escreve ","escreva ","guarda ","quero "}) {
         std::string rest;if(!prefixPayload(raw,norm,verb,rest)) continue;
         head=rest;const auto key=fold(head);
         for(const char *noun:{"uma nota rapidinho: ","uma nota: ","uma nota ","nota: ","nota ","uma anotacao: ","uma anotacao ","anotacao: ","anotacao "}) {
             if(!prefixPayload(head,key,noun,payload)) continue;
-            for(const char *connector:{"que ","sobre ","dizendo ","com o texto "}) {
+            for(const char *connector:{"dizendo que ","falando que ","que ","sobre ","dizendo ","com o texto "}) {
                 std::string body;if(prefixPayload(payload,fold(payload),connector,body)) {payload=body;break;}
             }
             return true;
@@ -217,19 +199,21 @@ bool eventDetails(const std::string &payload,CivilTime &date,std::string &title,
     title=trim(payload.substr(rawOffset(payload,ends[i])));return !title.empty();
 }
 std::string eventPreview(const std::string &title,int64_t utc,int zone,bool reminder) {
-    return std::string(reminder?"Criar lembrete: ":"Criar evento: ")+title+"\n"+formatCivil(utc,zone)+
-        (reminder?"\nAviso no horário.":"\nSem aviso sonoro.")+"\nDigite sim ou cancelar.";
+    return std::string(reminder?"Criar lembrete: ":"Criar evento: ")+title+"\n"+formatCivil(utc,zone)+" ("+weekdayName(fromUtc(utc,zone))+")"+
+        (reminder?"\nAviso no horário.":"\nSem aviso sonoro.")+"\nDigite sim, cancelar ou outro dia/horário.";
 }
 constexpr size_t pageBytes=384;
-constexpr size_t helpPages=6;
+constexpr size_t helpPages=8;
 const char *helpPage(size_t page) {
     static const char *pages[]={
-        "Posso fazer no PDA:\nNotas: criar, listar, ler, editar, renomear e excluir.\nAgenda: criar eventos/lembretes, consultar, remarcar, editar e excluir.\nCalendário: dias da semana, intervalos e dias úteis.\nTimer: iniciar, consultar, alterar e cancelar.\nContatos: cadastrar e consultar telefone.\nTambém calculo contas e mostro bateria e hora.\nMudanças pedem sim; cancelar descarta.\nDigite mais ou ajuda notas, ajuda agenda, ajuda calendario, ajuda timer, ajuda contatos.",
-        "Ajuda: notas\nCriar: nota: comprar leite\nTambém: pode criar uma nota sobre comprar pão.\nListar: minhas notas\nBuscar: busca notas Compras\nLer: le nota 1\nEditar todo o texto: edita essa nota: novo texto\nTítulo: renomeia essa nota para Compras\nExcluir: apaga essa nota\nUse a posição da lista (sem #). Essa nota se refere à última lida.\nDigite mais para ver agenda.",
-        "Ajuda: agenda\nCriar: evento Dentista 18/11/2026 09:00\nTambém: crie um evento Comprar pão amanhã às 9h.\nSem horário, pergunto antes da prévia.\nAviso: lembrete Leite 18/11/2026 18:00\nListar: meus eventos\nConsultar: agenda hoje, agenda amanha ou qual meu proximo evento?\nLer: le evento 1\nRemarcar: remarca esse evento para 20/11/2026 10:30\nDetalhes: edita esse evento: levar exames\nTítulo: renomeia esse evento para Consulta\nExcluir: exclui esse evento\nCriar/remarcar exige relógio ajustado.\nDigite mais para ver timer.",
+        "Posso fazer no PDA, sem internet. Peça do seu jeito:\nAgenda: o que tenho sexta? / marca dentista terça às 15h\nLembretes: me lembra daqui a 2 horas de ligar\nAlarmes: me acorda às 6h30\nNotas: anota aí ... / põe leite na lista de compras\nTimer: conta 10 minutos\nContatos: qual o telefone da Marina?\nContas: 15% de 230\nCelular: cadê meu celular? / pausa a música\nMensagens: manda sms pra Marina: já vou\nResumo: como tá meu dia?\nApps: abre o mapa\nMudanças pedem sim; cancelar descarta.\nDigite mais ou ajuda notas, agenda, alarmes, timer, contatos, calendario ou celular.",
+        "Ajuda: notas\nCriar: nota: comprar leite\nTambém: pode criar uma nota sobre comprar pão.\nListar: minhas notas\nBuscar: em qual nota escrevi horta?\nAcrescentar: põe ovos na nota compras\nLer: le nota 1\nEditar todo o texto: edita essa nota: novo texto\nTítulo: renomeia essa nota para Compras\nExcluir: apaga essa nota\nUse a posição da lista (sem #). Essa nota se refere à última lida.\nDigite mais para ver agenda.",
+        "Ajuda: agenda\nCriar: evento Dentista 18/11/2026 09:00\nTambém: marca dentista sexta às 15h.\nNa prévia, responda sim ou outro dia/horário.\nAviso: lembrete Leite 18/11/2026 18:00\nListar: meus eventos\nConsultar: o que tenho sexta? / quando é o dentista?\nLer: le evento 1\nRemarcar: remarca o dentista para segunda às 10h\nDetalhes: edita esse evento: levar exames\nTítulo: renomeia esse evento para Consulta\nExcluir: cancela o dentista\nDepois da lista: e sábado? / cancela o segundo / muda pra 16h\nCriar/remarcar exige relógio ajustado.\nDigite mais para ver timer.",
         "Ajuda: timer\nIniciar: timer de 5 segundos\nTambém: timer meia hora, timer vinte e cinco segundos ou uma hora e meia\nConsultar: quanto tempo falta no timer?\nAlterar restante: altera o timer para 5 minutos\nCancelar contagem: cancela o timer\nRevise a prévia e envie sim ou cancelar. Alterar substitui o restante.\nAo terminar, toca até fechar o aviso com OK, Enter ou trackball, se Som estiver ligado.\nDigite mais para ver outras funções.",
         "Ajuda: contatos, contas e sistema\nCadastrar: contato Oficina: 11 99999-8888\nTelefone: qual o telefone de Tamires?\nConta: quanto e 288 dividido por 32,66\nTambém: quanto e 12 vezes 5.3\nBateria: qnt % de bateria ainda tem?\nHora: q horas sao\nMais de um contato: informe o nome completo.\nLeituras longas: mais. Limpar apaga a conversa e o pedido pendente, sem desfazer mudanças confirmadas.\nDigite mais para ver cálculos de calendário.",
-        "Ajuda: calendário\nSemana: quando cai dia 8 de novembro de 2026\nTambém: quando cai dia 8 de novembro ou quando cai dia 8\nIntervalo: do dia 1 de novembro ate 25 de dezembro sao quantos dias\nSomar: dia 8 de novembro mais 5 dias corridos\nTambém: dia 8 de novembro mais 5 dias uteis\nDatas incompletas usam o relógio do PDA. Dias úteis: segunda a sexta, sem feriados. A contagem exclui o dia inicial.\nDigite ajuda para voltar ao resumo."
+        "Ajuda: calendário\nSemana: quando cai dia 8 de novembro de 2026\nTambém: quando cai dia 8 de novembro ou quando cai dia 8\nIntervalo: do dia 1 de novembro ate 25 de dezembro sao quantos dias\nSomar: dia 8 de novembro mais 5 dias corridos\nTambém: dia 8 de novembro mais 5 dias uteis\nDatas incompletas usam o relógio do PDA. Dias úteis: segunda a sexta, sem feriados. A contagem exclui o dia inicial.\nDigite mais para ver alarmes.",
+        "Ajuda: alarmes\nCriar: me acorda às 6h30\nCom dias: alarme 6h45 de segunda a sexta\nListar: meus alarmes\nDesligar: desliga o alarme das 6h30\nLigar: liga o alarme das 6h30\nMudar: muda o alarme das 6h30 para 7h\nApagar: apaga o alarme das 6h30\nSem dias, o alarme toca uma vez.\nDigite mais para ver celular e apps.",
+        "Ajuda: celular, apps e ajustes\nCom o celular conectado:\nAvisos: tenho alguma mensagem?\nResponder: responde a Marina que já vou\nSMS: manda sms pra Marina: já vou\nMúsica: pausa a música, próxima música, aumenta o volume\nTempo: como está o tempo?\nAchar: cadê meu celular?\nBateria: bateria do celular\nSincronizar: sincroniza com o celular\nSem o celular:\nO que faltou: o que você não entendeu?\nManhã: desliga o resumo da manhã\nApps: abre a calculadora\nTela e som: aumenta o brilho, desliga o som\nDigite ajuda para voltar ao resumo."
     };
     return page<helpPages?pages[page]:"Fim da ajuda. Digite ajuda para voltar ao resumo.";
 }
@@ -251,7 +235,7 @@ template<class T> size_t positionOf(const std::vector<T> &items,uint32_t id) {
 }
 std::string noteHeading(const Note &n,size_t position) {return "Nota "+std::to_string(position)+": "+excerpt(n.title,80);}
 std::string eventHeading(const Appointment &a,int zone,size_t position) {
-    return "Evento "+std::to_string(position)+": "+excerpt(a.title,80)+"\n"+formatCivil(a.start,zone);
+    return "Evento "+std::to_string(position)+": "+excerpt(a.title,80)+"\n"+formatCivil(a.start,zone)+" ("+weekdayName(fromUtc(a.start,zone))+")";
 }
 bool sameNote(const Note &a,const Note &b) {return a.id==b.id&&a.title==b.title&&a.text==b.text;}
 bool sameEvent(const Appointment &a,const Appointment &b) {
@@ -302,49 +286,7 @@ std::string secondsText(uint64_t ms) {
     auto sec=(ms+999)/1000;
     return std::to_string(sec/60)+" min "+std::to_string(sec%60)+" s";
 }
-bool duration(std::string s,uint64_t &ms) {
-    s=trim(s);
-    if (s=="meio minuto") {ms=30000;return true;}
-    if (s=="meia hora") {ms=1800000;return true;}
-    uint64_t sum=0;bool any=false;
-    while (!s.empty()) {
-        if (any && starts(s,"e ")) s=trim(s.substr(2));
-        if (s.empty()) return false;
-        double n=0;size_t consumed=0;
-        if (s[0]>='0' && s[0]<='9') {
-            // Decimal comma is accepted just as in the calculator.
-            std::replace(s.begin(),s.end(),',','.');
-            char *end=nullptr;n=strtod(s.c_str(),&end);consumed=size_t(end-s.c_str());
-        } else {
-            const std::pair<const char *,int> numbers[]={
-                {"um",1},{"uma",1},{"dois",2},{"duas",2},{"tres",3},{"quatro",4},{"cinco",5},
-                {"seis",6},{"sete",7},{"oito",8},{"nove",9},{"dez",10},{"onze",11},{"doze",12},
-                {"treze",13},{"quatorze",14},{"catorze",14},{"quinze",15},{"dezesseis",16},
-                {"dezessete",17},{"dezoito",18},{"dezenove",19},{"vinte",20},{"trinta",30},
-                {"quarenta",40},{"cinquenta",50},{"sessenta",60},{"setenta",70},{"oitenta",80},{"noventa",90}};
-            const auto space=s.find(' ');const auto token=s.substr(0,space);
-            for(const auto &number:numbers) if(token==number.first) {n=number.second;consumed=token.size();break;}
-            if(n>=20&&n<=90&&starts(s.substr(consumed)," e ")) {
-                const auto rest=s.substr(consumed+3);const auto unit=rest.substr(0,rest.find(' '));
-                for(const auto &number:numbers) if(number.second<10&&unit==number.first) {n+=number.second;consumed+=3+unit.size();break;}
-            }
-        }
-        if (!std::isfinite(n) || n<=0 || n>31536000) return false;
-        s=trim(s.substr(consumed));
-        size_t count=0;while(count<s.size() && s[count]>='a' && s[count]<='z') ++count;
-        const auto unit=s.substr(0,count);uint64_t scale=0;
-        if(unit=="s"||unit=="seg"||unit=="segundo"||unit=="segundos") scale=1000;
-        if(unit=="m"||unit=="min"||unit=="minuto"||unit=="minutos") scale=60000;
-        if(unit=="h"||unit=="hora"||unit=="horas") scale=3600000;
-        if(!scale) return false;
-        const double part=n*scale;
-        if (part<1 || part>31536000000.0 || part!=std::floor(part)) return false;
-        sum+=uint64_t(part);any=true;s=trim(s.substr(count));
-        if(s=="e meio"||s=="e meia") {sum+=scale/2;s.clear();}
-        if(sum>31536000000ULL) return false;
-    }
-    ms=sum;return any;
-}
+inline bool duration(const std::string &s,uint64_t &ms) {return parseDuration(s,ms);}
 bool timerRequest(std::string s,std::string &payload) {
     for(const char *verb:{"cria ","crie ","criar ","coloca ","coloque ","poe ","inicia ","inicie ","ajusta ","ajuste ","solta ","define ","defina ","bota "}) {
         if(starts(s,verb)) {s=trim(s.substr(std::char_traits<char>::length(verb)));break;}
@@ -385,9 +327,41 @@ bool timerControl(std::string s,bool &cancel,std::string &payload) {
     else if(!timerRequest("timer "+rest,payload)) payload.clear();
     return true;
 }
+// Percentages, roots and powers become plain arithmetic for the evaluator.
+bool plainNumber(const std::string &s) {
+    if(s.empty()||s.find_first_not_of("0123456789.,")!=std::string::npos) return false;
+    return s.find_first_of("0123456789")!=std::string::npos;
+}
+bool rewriteMath(std::string &s) {
+    const auto swap=[&](const std::string &from,const std::string &to) {size_t p=0;while((p=s.find(from,p))!=std::string::npos) {s.replace(p,from.size(),to);p+=to.size();}};
+    swap(" por cento","%");swap(" %","%");swap(" x ","*");
+    for(size_t i=1;i+1<s.size();++i) if(s[i]=='x'&&s[i-1]>='0'&&s[i-1]<='9'&&s[i+1]>='0'&&s[i+1]<='9') s[i]='*';
+    for(const char *p:{"a raiz quadrada de ","raiz quadrada de ","a raiz de ","raiz de "}) if(starts(s,p)) {
+        const auto n=trim(s.substr(std::char_traits<char>::length(p)));if(!plainNumber(n)) return false;
+        auto dotted=n;std::replace(dotted.begin(),dotted.end(),',','.');
+        char out[40];snprintf(out,sizeof(out),"%.12g+0",std::sqrt(strtod(dotted.c_str(),nullptr)));s=out;return true;
+    }
+    for(const auto &power:{std::make_pair(" ao quadrado",2),std::make_pair(" ao cubo",3)}) {
+        const auto at=s.find(power.first);if(at==std::string::npos) continue;
+        const auto n=trim(s.substr(0,at));if(!plainNumber(n)||at+std::char_traits<char>::length(power.first)!=s.size()) return false;
+        s=n+"*"+n+(power.second==3?"*"+n:"");return true;
+    }
+    const auto percent=s.find('%');if(percent==std::string::npos) return true;
+    if(s.find('%',percent+1)!=std::string::npos) return false;
+    const auto rest=trim(s.substr(percent+1));auto left=trim(s.substr(0,percent));
+    if(!rest.empty()) { // 15% de 230
+        const bool of=starts(rest,"de ");const auto base=trim(of?rest.substr(3):rest);
+        if(!of||!plainNumber(left)||!plainNumber(base)) return false;
+        s="("+left+")*("+base+")/100";return true;
+    }
+    const auto sign=left.find_last_of("+-");if(sign==std::string::npos||!sign) return false;
+    const auto base=trim(left.substr(0,sign)),part=trim(left.substr(sign+1));
+    if(!plainNumber(base)||!plainNumber(part)) return false;
+    s="("+base+")*(100"+left[sign]+"("+part+"))/100";return true;
+}
 bool calculate(std::string s,std::string &reply) {
     s=commandKey(s);
-    for (const char *prefix:{"quanto e ","quanto da ","calcula ","calcule ","calcular ","qual o resultado de ","qual e o resultado de ","qual o valor de ","qual e o valor de ","resultado de ","quanto resulta ","quanto fica "}) {
+    for (const char *prefix:{"quanto que e ","quanto e ","quanto que da ","quanto da ","calcula ","calcule ","calcular ","qual o resultado de ","qual e o resultado de ","qual o valor de ","qual e o valor de ","resultado de ","quanto resulta ","quanto fica "}) {
         if(starts(s,prefix)) {s=s.substr(std::char_traits<char>::length(prefix));break;}
     }
     for(const auto &op:{std::make_pair("divide ","/"),std::make_pair("divida ","/"),std::make_pair("dividir ","/"),
@@ -415,6 +389,7 @@ bool calculate(std::string s,std::string &reply) {
     for (const auto &op:ops) {
         size_t p=0;while((p=s.find(op.first,p))!=std::string::npos) {s.replace(p,std::char_traits<char>::length(op.first),op.second);++p;}
     }
+    if(!rewriteMath(s)) return false;
     bool digit=false,operation=false;
     for(char &c:s) {
         if(c==',') c='.';
@@ -465,11 +440,12 @@ std::string PdaServices::persist(const std::string &success) {
     sys_.changed(true);
     return sys_.save()?success:success+" Apenas na memória: falha ao gravar; o PDA tentará novamente.";
 }
-std::string PdaServices::addNote(const std::string &text) {
-    if(trim(text).empty()||text.size()>limits::noteBytes) return "Texto da nota inválido.";
+std::string PdaServices::addNote(const std::string &text,const std::string &title) {
+    if(trim(text).empty()||title.size()>256||text.size()>limits::noteBytes) return "Texto da nota inválido.";
     if(sys_.state.notes.size()>=limits::notes) return "Limite de notas atingido.";
     Note n;n.id=sys_.state.allocateId();n.text=text;
     n.title=text.substr(0,48);while(!n.title.empty() && (uint8_t(text[n.title.size()])&0xc0)==0x80) n.title.pop_back();
+    n.title=trim(n.title.substr(0,n.title.find('\n')));if(!title.empty()) n.title=title;
     sys_.state.notes.push_back(n);return persist("Nota criada.");
 }
 std::string PdaServices::addContact(const std::string &name,const std::string &phone) {
@@ -514,6 +490,7 @@ std::string PdaServices::readEvent(uint32_t id,size_t offset,size_t position) co
     return out;
 }
 std::string PdaServices::editNote(const Note &expected,const std::string &value,bool rename) {
+    if(sys_.locked(expected.id)) return "Esse item é mantido pelo celular ou pelo relógio. Altere por lá.";
     auto *n=findById(sys_.state.notes,expected.id);
     if(!n||!sameNote(*n,expected)) return "A nota mudou ou foi excluída. Leia novamente antes de alterar.";
     if(trim(value).empty()||value.size()>(rename?256:limits::noteBytes)) return "Texto ou título inválido.";
@@ -521,6 +498,7 @@ std::string PdaServices::editNote(const Note &expected,const std::string &value,
     invalidateEditor(sys_.state,n->id,true);return persist(rename?"Título da nota alterado.":"Texto da nota alterado.");
 }
 std::string PdaServices::deleteNote(const Note &expected) {
+    if(sys_.locked(expected.id)) return "Esse item é mantido pelo celular ou pelo relógio. Altere por lá.";
     auto *n=findById(sys_.state.notes,expected.id);
     if(!n||!sameNote(*n,expected)) return "A nota mudou ou foi excluída. Leia novamente antes de excluir.";
     invalidateEditor(sys_.state,n->id,true);
@@ -528,6 +506,7 @@ std::string PdaServices::deleteNote(const Note &expected) {
     return persist("Nota excluída.");
 }
 std::string PdaServices::editEvent(const Appointment &expected,const Appointment &replacement) {
+    if(sys_.locked(expected.id)) return "Esse item é mantido pelo celular ou pelo relógio. Altere por lá.";
     auto *a=findById(sys_.state.appointments,expected.id);
     if(!a||!sameEvent(*a,expected)) return "O evento mudou ou foi excluído. Leia novamente antes de alterar.";
     if(!a->draft.empty()) return "Conclua o rascunho desse evento na Agenda antes de alterar pelo chat.";
@@ -539,6 +518,7 @@ std::string PdaServices::editEvent(const Appointment &expected,const Appointment
     *a=replacement;invalidateEditor(sys_.state,a->id,false);return persist("Evento alterado.");
 }
 std::string PdaServices::deleteEvent(const Appointment &expected) {
+    if(sys_.locked(expected.id)) return "Esse item é mantido pelo celular ou pelo relógio. Altere por lá.";
     auto *a=findById(sys_.state.appointments,expected.id);
     if(!a||!sameEvent(*a,expected)) return "O evento mudou ou foi excluído. Leia novamente antes de excluir.";
     if(!a->draft.empty()) return "Conclua o rascunho desse evento na Agenda antes de excluir pelo chat.";
@@ -566,7 +546,9 @@ std::string PdaServices::timer() const {
     return sys_.state.timerMs?"Timer pausado em "+secondsText(sys_.state.timerMs)+".":"Não há timer em andamento.";
 }
 std::string PdaServices::contact(const std::string &name) const {
-    const auto key=fold(name);const Contact *match=nullptr;size_t count=0;
+    auto key=fold(name);const Contact *match=nullptr;size_t count=0;
+    bool known=false;for(const auto &c:sys_.state.contacts) known=known||fold(c.name).find(key)!=std::string::npos;
+    if(!known) for(const char *own:{"minha ","meu ","a ","o "}) if(starts(key,own)) {key=trim(key.substr(std::char_traits<char>::length(own)));break;}
     for(const auto &c:sys_.state.contacts) if(fold(c.name)==key) {match=&c;++count;}
     if(!count) for(const auto &c:sys_.state.contacts) if(fold(c.name).find(key)!=std::string::npos) {match=&c;++count;}
     if(count>1) return "Encontrei mais de um contato. Informe o nome completo.";
@@ -599,7 +581,7 @@ std::string PdaServices::agenda(int offset,bool next,bool reminders) const {
 }
 void Assistant::rememberPositions(System &sys,bool note,std::vector<uint32_t> ids) {
     auto &positions=note?notePositions_:eventPositions_;
-    positions.known=true;positions.ids=std::move(ids);
+    positions.known=true;positions.ids=std::move(ids);listed_=false;
     positions.order=note?itemIds(sys.state.notes):itemIds(sys.state.appointments);
 }
 bool Assistant::positionsValid(const System &sys,bool note) const {
@@ -620,6 +602,7 @@ std::string Assistant::readPage(System &sys) {
         const auto reply=helpPage(offset_++);if(offset_>=helpPages) cursor_=Cursor::None;
         return reply;
     }
+    if(cursor_==Cursor::Missed) return missedPage();
     if(cursor_==Cursor::Note||cursor_==Cursor::Event) {
         const bool note=cursor_==Cursor::Note;
         const auto *n=note?findById(sys.state.notes,contextId_):nullptr;
@@ -637,6 +620,7 @@ std::string Assistant::readPage(System &sys) {
         if(!positionsValid(sys,note)) {cursor_=Cursor::None;return note?"A lista mudou. Peça minhas notas para atualizar as posições.":"A lista mudou. Peça meus eventos para atualizar as posições.";}
         const auto &ids=(note?notePositions_:eventPositions_).ids;
         if(offset_>=ids.size()) {cursor_=Cursor::None;return note?"Nenhuma outra nota encontrada.":"Nenhum outro evento encontrado.";}
+        listed_=true;listedNotes_=note;
         std::string out=note?"Notas encontradas:":"Eventos encontrados:";
         const auto end=std::min(ids.size(),offset_+5);
         for(size_t i=offset_;i<end;++i) {
@@ -736,7 +720,13 @@ std::string Assistant::records(System &sys,const std::string &raw,const std::str
         const auto position=strtoul(key.c_str(),nullptr,10);
         if(!position||position>positions.ids.size()) return "Essa posição não existe na lista. Consulte a lista novamente.";
         ids.push_back(positions.ids[position-1]);
-    } else ids=note?api.findNotes(selector):api.findEvents(selector);
+    } else {
+        ids=note?api.findNotes(selector):api.findEvents(selector);
+        if(ids.empty()) for(const char *link:{"de ","da ","do ","das ","dos ","sobre ","chamada "}) if(starts(fold(selector),link)) {
+            const auto rest=trim(selector.substr(rawOffset(selector,std::char_traits<char>::length(link))));
+            ids=note?api.findNotes(rest):api.findEvents(rest);break;
+        }
+    }
     if(ids.size()!=1) {
         contextId_=0;cursor_=Cursor::None;
         if(ids.empty()) return note?"Nota não encontrada. Use minhas notas para listar.":"Evento não encontrado. Use meus eventos para listar.";
@@ -753,6 +743,7 @@ std::string Assistant::records(System &sys,const std::string &raw,const std::str
         return readPage(sys);
     }
     if(note) {
+        if(sys.locked(ids[0])) return "Essa nota é mantida pelo celular ou pelo relógio. Altere por lá.";
         noteBefore_=*findById(sys.state.notes,ids[0]);first_=value;
         if(verb==Verb::Erase) {
             pending_=Pending::DeleteNote;
@@ -762,6 +753,7 @@ std::string Assistant::records(System &sys,const std::string &raw,const std::str
         return noteHeading(noteBefore_,displayPosition(sys,true,noteBefore_.id))+(verb==Verb::Rename?"\nNovo título: ":"\nSubstituir TODO o texto por:\n")+value+"\nDigite sim ou cancelar.";
     }
     eventBefore_=*findById(sys.state.appointments,ids[0]);eventAfter_=eventBefore_;
+    if(sys.locked(eventBefore_.id)) return "Esse evento é mantido pelo celular ou pelo relógio. Altere por lá.";
     if(!eventBefore_.draft.empty()) return "Conclua o rascunho desse evento na Agenda antes de editar ou excluir pelo chat.";
     if(verb==Verb::Erase) {
         pending_=Pending::DeleteEvent;return "Excluir definitivamente "+eventHeading(eventBefore_,sys.state.preferences.timezoneMinutes,displayPosition(sys,false,eventBefore_.id))+"?\nDigite sim ou cancelar.";
@@ -772,7 +764,18 @@ std::string Assistant::records(System &sys,const std::string &raw,const std::str
     else {
         CivilTime date;bool hasTime=true;std::string ignored;
         if(!sys.clockValid()) return "Ajuste a data e a hora em Relógio antes de remarcar.";
-        if(!parseCivil(value,date)&&!eventDetails(value+" para _",date,ignored,hasTime,true,fromUtc(sys.utc(),sys.state.preferences.timezoneMinutes)))
+        const auto now=fromUtc(sys.utc(),sys.state.preferences.timezoneMinutes);
+        auto spoken=tokenize("as "+value);auto when=parseWhen(spoken,now,When::Create);
+        auto day=fromUtc(eventBefore_.start,sys.state.preferences.timezoneMinutes);
+        if(!when.hasDate&&dateKey(day)!=dateKey(now)) { // "9h" of another day has nothing to do with the hour now.
+            day.hour=day.minute=day.second=0;spoken=tokenize("as "+value);when=parseWhen(spoken,day,When::Create);when.hasDate=false;
+        }
+        const bool whole=std::all_of(spoken.begin(),spoken.end(),[](const Token &t){return t.used||t.text=="as";})&&(when.hasDate||when.hasTime);
+        if(whole) {
+            date=when.hasDate?when.date:fromUtc(eventBefore_.start,sys.state.preferences.timezoneMinutes);
+            hasTime=when.hasTime;date.hour=when.date.hour;date.minute=when.date.minute;date.second=0;
+            if(!hasTime) date.hour=date.minute=0;
+        } else if(!parseCivil(value,date)&&!eventDetails(value+" para _",date,ignored,hasTime,true,now))
             return "Informe a data completa: remarca evento 1 para DD/MM/AAAA HH:MM, ou para amanhã às 9h.";
         if(!hasTime) {
             if(dateKey(date)<dateKey(fromUtc(sys.utc(),sys.state.preferences.timezoneMinutes))) return "Essa data já passou. Informe uma data futura.";
@@ -784,7 +787,7 @@ std::string Assistant::records(System &sys,const std::string &raw,const std::str
         if(eventBefore_.end) eventAfter_.end=eventAfter_.start+(eventBefore_.end-eventBefore_.start);
         if(eventAfter_.end&&!validCivil(fromUtc(eventAfter_.end,0))) return "O fim do evento ultrapassa o intervalo de datas permitido.";
         eventAfter_.alerted=false;
-        change="\nNovo início: "+formatCivil(eventAfter_.start,sys.state.preferences.timezoneMinutes);
+        change="\nNovo início: "+formatCivil(eventAfter_.start,sys.state.preferences.timezoneMinutes)+" ("+weekdayName(fromUtc(eventAfter_.start,sys.state.preferences.timezoneMinutes))+")";
         if(eventAfter_.end) change+="\nNovo fim: "+formatCivil(eventAfter_.end,sys.state.preferences.timezoneMinutes);
         change+="\nDuração e lembrete mantidos.";
     }
@@ -792,19 +795,23 @@ std::string Assistant::records(System &sys,const std::string &raw,const std::str
     return eventHeading(eventBefore_,sys.state.preferences.timezoneMinutes,displayPosition(sys,false,eventBefore_.id))+change+"\nDigite sim ou cancelar.";
 }
 void Assistant::resetDialogue() {
-    pending_=Pending::None;first_.clear();second_.clear();date_=0;duration_=0;reminder_=false;
-    noteBefore_=Note();eventBefore_=Appointment();eventAfter_=Appointment();timerRevision_=0;
+    pending_=Pending::None;message_=Message();first_.clear();second_.clear();date_=0;duration_=0;reminder_=false;
+    noteBefore_=Note();alarmBefore_=alarmAfter_=Alarm();eventBefore_=Appointment();eventAfter_=Appointment();timerRevision_=0;
     cursor_=Cursor::None;offset_=0;query_.clear();contextId_=readStamp_=0;
 }
 void Assistant::clear() {
-    resetDialogue();notePositions_=Positions();eventPositions_=Positions();
+    resetDialogue();notePositions_=Positions();eventPositions_=Positions();listed_=false;
+    topic_=previous_=Topic::None;asked_.clear();lastValue_.clear();
 }
-std::string Assistant::respond(System &sys,const std::string &input) {
+std::string Assistant::answer(System &sys,const std::string &input) {
     const auto raw=commandText(input),s=fold(raw);const auto key=commandKey(s);PdaServices api(sys);
-    if(key=="cancelar"||key=="cancela"||key=="cancele"||key=="nao"||key=="deixa pra la"||key=="esquece") {resetDialogue();return "Pedido cancelado.";}
+    if(key=="cancelar"||key=="cancela"||key=="cancele"||key=="nao"||key=="deixa pra la"||key=="esquece"||key=="n"||key=="nao quero"||key=="melhor nao") {resetDialogue();return "Pedido cancelado.";}
     if(pending_==Pending::EventTime||pending_==Pending::RescheduleTime) {
         auto date=fromUtc(date_,0); // Civil date stored independently of the current timezone.
-        if(!eventTime(s,date)) return "Qual horário? Responda 09:00, 9h ou às 9 da manhã; cancelar descarta.";
+        auto answered=tokenize("as "+raw);const auto spoken=parseWhen(answered,date,When::Create);
+        const bool whole=std::all_of(answered.begin(),answered.end(),[](const Token &t){return t.used;});
+        if(whole&&spoken.hasTime&&!spoken.hasDate) {date.hour=spoken.date.hour;date.minute=spoken.date.minute;}
+        else if(!eventTime(s,date)) return "Qual horário? Responda 09:00, 9h ou às 9 da manhã; cancelar descarta.";
         if(!sys.clockValid()) return "Ajuste a data e a hora em Relógio antes de cadastrar na agenda.";
         const auto utc=toUtc(date,sys.state.preferences.timezoneMinutes);
         if(utc<=sys.utc()) {resetDialogue();return "Essa data já passou. Informe uma data futura.";}
@@ -818,19 +825,30 @@ std::string Assistant::respond(System &sys,const std::string &input) {
         date_=utc;pending_=Pending::Event;
         return eventPreview(first_,date_,sys.state.preferences.timezoneMinutes,reminder_);
     }
+    if(pending_==Pending::EventWhen||pending_==Pending::AlarmTime) return adjust(sys,raw);
+    if(pending_==Pending::MessageText) return previewMessage(trim(input));
     if(pending_!=Pending::None) {
-        if(key!="sim" && key!="confirmar"&&key!="confirmo"&&key!="pode confirmar") return "Há um pedido aguardando revisão. Digite sim para confirmar ou cancelar para descartar.";
+        if(!listed(key,"sim s ss ok confirmar confirma confirmo isso claro beleza blz")&&key!="pode confirmar"&&key!="isso mesmo"&&key!="sim pode"&&key!="pode sim"&&key!="pode ser") {
+            const auto changed=adjust(sys,raw);if(!changed.empty()) return changed;
+            return "Há um pedido aguardando revisão. Digite sim para confirmar ou cancelar para descartar.";
+        }
         const auto kind=pending_;const auto a=first_,b=second_;const auto date=date_;const auto ms=duration_;const bool reminder=reminder_;
         const auto oldNote=std::move(noteBefore_);const auto oldEvent=std::move(eventBefore_);const auto newEvent=std::move(eventAfter_);const auto revision=timerRevision_;
+        const auto oldAlarm=alarmBefore_,newAlarm=alarmAfter_;const auto message=message_;
         resetDialogue(); // Consume once, retaining the displayed position mapping.
         switch(kind) {
         case Pending::Note: {
-            const auto size=sys.state.notes.size();const auto reply=api.addNote(a);
+            const auto size=sys.state.notes.size();const auto reply=api.addNote(a,b);
             if(sys.state.notes.size()>size) {contextId_=sys.state.notes.back().id;contextNote_=true;}
             return reply;
         }
         case Pending::Contact:return api.addContact(a,b);
-        case Pending::Event:return api.addEvent(a,date,reminder);
+        case Pending::Event: {
+            const auto size=sys.state.appointments.size();const auto reply=api.addEvent(a,date,reminder);
+            if(sys.state.appointments.size()>size) {contextId_=sys.state.appointments.back().id;contextNote_=false;}
+            return reply;
+        }
+        case Pending::Message:return sendMessage(message,a);
         case Pending::Timer:
             if(sys.timerRevision()!=revision) return "O timer mudou. Consulte novamente antes de iniciar outro.";
             return api.startTimer(ms);
@@ -841,6 +859,9 @@ std::string Assistant::respond(System &sys,const std::string &input) {
         case Pending::DeleteEvent:return api.deleteEvent(oldEvent);
         case Pending::ChangeTimer:return api.changeTimer(ms,revision);
         case Pending::CancelTimer:return api.cancelTimer(revision);
+        case Pending::NewAlarm:return api.addAlarm(newAlarm);
+        case Pending::EditAlarm:return api.editAlarm(oldAlarm,newAlarm);
+        case Pending::DeleteAlarm:return api.deleteAlarm(oldAlarm);
         default:break;
         }
     }
@@ -858,10 +879,16 @@ std::string Assistant::respond(System &sys,const std::string &input) {
         if(topic=="timer"||topic=="temporizador") page=3;
         if(topic=="contatos"||topic=="calculos"||topic=="calculadora"||topic=="sistema"||topic=="bateria"||topic=="hora") page=4;
         if(topic=="calendario"||topic=="datas"||topic=="dias"||topic=="semana") page=5;
-        if(page==helpPages) return "Temas disponíveis: ajuda notas, ajuda agenda, ajuda calendario, ajuda timer e ajuda contatos. Digite ajuda para ver o resumo.";
+        if(topic=="alarme"||topic=="alarmes"||topic=="despertador") page=6;
+        if(topic=="celular"||topic=="telefone"||topic=="apps"||topic=="musica"||topic=="ajustes"||topic=="som"||topic=="brilho") page=7;
+        if(page==helpPages) return "Temas disponíveis: ajuda notas, ajuda agenda, ajuda alarmes, ajuda calendario, ajuda timer, ajuda contatos e ajuda celular. Digite ajuda para ver o resumo.";
         cursor_=Cursor::Help;offset_=page;return readPage(sys);
     }
+    {auto reply=messageTalk(sys,raw);if(reply.empty()) reply=missedTalk(raw);if(reply.empty()) reply=summaryTalk(sys,raw);
+     if(reply.empty()) reply=followUp(sys,raw);
+     if(!reply.empty()) return reply;}
     const auto recordReply=records(sys,raw,s);if(!recordReply.empty()) return recordReply;
+    const auto appended=appendTalk(sys,raw);if(!appended.empty()) return appended;
     std::string payload;
     if(noteRequest(raw,payload)) {
         if(payload.empty()) return "Informe o texto: nota: trocar óleo do carro";
@@ -870,11 +897,15 @@ std::string Assistant::respond(System &sys,const std::string &input) {
     }
     // Free-form notes may contain negations. All other action grammars reject
     // qualifiers/compound requests rather than silently dropping instructions.
+    // A reminder may be about something negative; its title is shown for review.
+    if(!word(s.substr(0,s.find(' ')),"nao")&&s.find(';')==std::string::npos&&s.find('\n')==std::string::npos&&(word(s,"nao")||word(s,"sem"))&&starts(s,"me lembra ")) {
+        const auto made=createEvent(sys,raw);if(!made.empty()) return made;
+    }
     if(word(s,"nao")||word(s,"sem")||s.find(';')!=std::string::npos||s.find('\n')!=std::string::npos)
-        return "Esse pedido tem uma restrição que não consigo aplicar com segurança. Nada foi alterado.";
+        return refused;
     const bool hasClock=sys.clockValid();
     const auto calendar=calendarReply(key,hasClock,hasClock?fromUtc(sys.utc(),sys.state.preferences.timezoneMinutes):CivilTime());
-    if(!calendar.empty()) return calendar;
+    if(!calendar.empty()&&!(starts(key,"de quem ")||starts(key,"do que "))) return calendar;
     bool cancelTimer=false;
     if(timerControl(key,cancelTimer,payload)) {
         if(cancelTimer&&!payload.empty()) return "Para cancelar a contagem atual, use cancela o timer, sem outras instruções.";
@@ -902,6 +933,7 @@ std::string Assistant::respond(System &sys,const std::string &input) {
                 const auto at=fold(payload).find(sep);if(at==std::string::npos) continue;
                 colon=rawOffset(payload,at);skip=rawOffset(payload.substr(colon),std::char_traits<char>::length(sep));break;
             }
+            if(colon==std::string::npos) {const auto made=contactTalk(sys,raw,tokenize(raw));if(!made.empty()) return made;}
             if(colon==std::string::npos) return "Use contato Nome: telefone. Exemplo: contato Oficina: 11 99999-8888";
             auto name=trim(payload.substr(0,colon)),phone=trim(payload.substr(colon+skip));
             if(name.empty()||!phoneValid(phone)) return "Confira o nome e o telefone (8 a 15 dígitos).";
@@ -915,8 +947,14 @@ std::string Assistant::respond(System &sys,const std::string &input) {
     if(event) {
         if(!sys.clockValid()) return "Ajuste a data e a hora em Relógio antes de cadastrar na agenda.";
         CivilTime date;std::string title;bool hasTime=false;
-        if(!eventDetails(payload,date,title,hasTime,true,fromUtc(sys.utc(),sys.state.preferences.timezoneMinutes)))
+        // A complete numeric date keeps the strict form; anything else is read as speech.
+        CivilTime exact;
+        if(payload.size()<17||!parseCivil(payload.substr(payload.size()-16),exact)) {
+            const auto made=createEvent(sys,raw);if(!made.empty()) return made;
+        }
+        if(!eventDetails(payload,date,title,hasTime,true,fromUtc(sys.utc(),sys.state.preferences.timezoneMinutes))) {
             return "Use evento Título DD/MM/AAAA HH:MM ou crie um evento para dia 5 de novembro de 2026 para comprar pão.";
+        }
         if(!sys.clockValid()) return "Ajuste a data e a hora em Relógio antes de cadastrar na agenda.";
         if(!hasTime) {
             if(dateKey(date)<dateKey(fromUtc(sys.utc(),sys.state.preferences.timezoneMinutes))) return "Essa data já passou. Informe uma data futura.";
@@ -931,7 +969,8 @@ std::string Assistant::respond(System &sys,const std::string &input) {
     }
     if(timerRequest(key,payload)) {
             uint64_t ms=0;
-            if(!duration(payload,ms)) return "Informe a duração e a unidade: timer de 5 segundos, timer 12 min ou timer meia hora.";
+            if(!duration(payload,ms)) {const auto other=timerTalk(sys,tokenize(raw));if(!other.empty()) return other;}
+            if(!ms) return "Informe a duração e a unidade: timer de 5 segundos, timer 12 min ou timer meia hora.";
             duration_=ms;timerRevision_=sys.timerRevision();pending_=Pending::Timer;
             return std::string(sys.state.timerMs?"Substituir o timer atual por ":"Iniciar timer de ")+secondsText(ms)+"?\nDigite sim ou cancelar.";
     }
@@ -942,19 +981,20 @@ std::string Assistant::respond(System &sys,const std::string &input) {
         "numero de ","numero da ","numero do ","num do ","num da ","num de ","telefone de ","telefone da ","telefone do ","celular de ","celular da ","celular do "}) {
         if(prefixPayload(raw,s,p,payload)) {
             const auto plain=commandKey(payload,false);
-            for(const auto &c:sys.state.contacts) if(fold(c.name)==plain) return api.contact(payload.substr(0,rawOffset(payload,plain.size())));
-            const auto clean=commandKey(payload);return api.contact(trim(payload.substr(0,rawOffset(payload,clean.size()))));
+            for(const auto &c:sys.state.contacts) if(fold(c.name)==plain) {topic_=Topic::Contact;return api.contact(payload.substr(0,rawOffset(payload,plain.size())));}
+            const auto clean=commandKey(payload);topic_=Topic::Contact;return api.contact(trim(payload.substr(0,rawOffset(payload,clean.size()))));
         }
     }
     int day=0;bool next=false,reminders=false;
     if(agendaQuery(key,day,next,reminders)) {
+            topic_=next?Topic::None:Topic::Agenda;asked_=raw;
             const auto ids=api.agendaItems(day,next,reminders);
             if(!sys.clockValid()) return api.agenda(day,next,reminders);
             rememberPositions(sys,false,ids);contextId_=0;offset_=0;cursor_=Cursor::Events;
             if(ids.empty()) {cursor_=Cursor::None;return api.agenda(day,next,reminders);}
             return readPage(sys);
     }
-    std::string answer;if(calculate(s,answer)) return answer;
-    return "";
+    std::string result;if(calculate(s,result)) {topic_=Topic::Math;lastValue_=result;return result;}
+    return talk(sys,raw);
 }
 }

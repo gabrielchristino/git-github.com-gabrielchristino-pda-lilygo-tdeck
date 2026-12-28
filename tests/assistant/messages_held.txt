@@ -1,0 +1,33 @@
+# Escrito antes da implementação e executado só depois dos ajustes com messages_dev.txt.
+responder marina dizendo combinado => Responder a Marina|combinado
+diz pra marina que tô chegando => Responder a Marina|tô chegando
+responda à marina: sem problema => Responder a Marina|sem problema
+manda mensagem pra marina: não esquece o guarda-chuva => Responder a Marina|não esquece o guarda-chuva
+responde aí que pode ser amanhã às 9 => Responder a Marina|pode ser amanhã às 9
+enviar sms para zé da oficina dizendo passo aí às 15h => Enviar SMS|Zé da Oficina|passo aí às 15h
+manda um torpedo pra minha mãe falando que cheguei => Enviar SMS|Mãe|cheguei
+escreve um sms pra marina souza: parabéns! => Enviar SMS|Marina Souza|parabéns!
+manda mensagem pra mãe dizendo te ligo mais tarde => Enviar SMS|Mãe|te ligo mais tarde
+avisa a marina que o dentista mudou pra sexta => Responder a Marina|o dentista mudou pra sexta
+sms marina => O que
+manda sms pra mãe ;; cancela o jantar de hoje => Enviar SMS|Mãe|cancela o jantar de hoje
+manda um whatsapp pra mãe dizendo oi => SMS|WhatsApp
+me faz um resumo do meu dia => Reuniao com Joao
+como vai ser meu dia amanhã => Academia
+o que tenho amanhã ;; e na sexta? => Dentista
+o que tenho hoje ;; e semana que vem? => Aniversario da Ana
+minha agenda ;; apaga a primeira => Excluir|Reuniao com Joao
+o que tenho essa semana ;; adia o primeiro para 18h => Reuniao com Joao|04/11/2026 18:00
+que horas é a academia ;; cancela isso => Excluir|Academia
+quais notas eu tenho ;; le o primeiro => leite, pao e cafe
+le a nota ideias ;; coloca rede nessa nota => Acrescentar|Ideias|rede
+numero da mãe ;; e do zé da oficina => 11 3333-2222
+100 menos 15% ;; vezes 2 => 170
+quais pedidos você não entendeu => Nenhum
+# Não pode agir
+não manda mensagem pra marina => -
+manda mensagem pra todo mundo dizendo oi => -
+responde a marina que já vou ;; não => -
+responde o joão que sim => -
+e depois => -
+apaga o primeiro => -

@@ -84,6 +84,18 @@ static void phoneTests() {
         require(chatTextPresent(lv_scr_act(),"Só dá para mudar")&&system.state.session.view==0,"read-only event"); phoneShot("agenda-locked.ppm"); click("Voltar");
     } else require(false,"event from the phone");
     launch("celular"); online(false); require(chatTextPresent(lv_scr_act(),"Procurando o celular"),"known phone away"); phoneShot("phone-away.ppm"); click("Desligar"); require(phoneHost.state==pda::PhoneState::Off,"link turned off");
+#ifdef PDA_CHAT
+    // Morning summary: once a day, on the first use, and only when the list file was read.
+    {
+        const int64_t before=platform.epoch; const auto count=[&]{unsigned n=0; for(const auto &x:phone.notices()) n+=x.title=="Bom dia!"; return n;};
+        phoneHost.state=pda::PhoneState::Waiting; platform.epoch=before-before%86400+86400+10*3600; home(); pump(400); input(pda::Action::Move,0,1); pump(400); require(!count(),"no summary before the settings are read");
+        shell->requests().decode(""); pump(400); require(!count(),"no summary without someone there"); input(pda::Action::Move,0,1); pump(400);
+        require(count()==1&&chatTextPresent(lv_layer_top(),"Bom dia!"),"morning summary"); phoneShot("morning-banner.ppm");
+        lv_event_send(lv_obj_get_child(lv_layer_top(),lv_obj_get_child_cnt(lv_layer_top())-1),LV_EVENT_CLICKED,nullptr); pump(); require(chatTextPresent(lv_scr_act(),"Hoje, "),"banner opens the summary"); phoneShot("morning-summary.ppm");
+        click("Dispensar"); home(); input(pda::Action::Move,0,1); pump(400); require(!count(),"once a day"); platform.epoch+=86400; shell->requests().setMorning(false); input(pda::Action::Move,0,1); pump(400); require(!count(),"turned off");
+        phoneHost.state=pda::PhoneState::Off; platform.epoch=before;
+    }
+#endif
     home(); require(system.save(),"saves"); pda::System again; require(again.begin(&memory,&platform,0)==pda::LoadResult::Loaded&&again.state.alarms.size()==2&&again.state.sync.links.size()==1,"alarms and links reload");
     puts("phone: alarms, first connection, banner, reply, music, find, calls, shared data and disconnection OK");
 }

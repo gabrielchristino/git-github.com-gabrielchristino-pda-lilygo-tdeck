@@ -69,7 +69,7 @@ Sem o qualificativo, `dias` significa dias corridos.
 Os dias e quantidades devem ser números inteiros em algarismos. Os nomes dos 12 meses são
 aceitos com ou sem acentos. Anos: 2000 a 2099; quantidade por operação:
 0 a 36525 dias. Resultados fora do intervalo são recusados. O campo do chat
-continua limitado a 80 bytes. Frases com palavras extras não consumidas pedem
+continua limitado a 160 bytes. Frases com palavras extras não consumidas pedem
 reformulação em vez de ignorar parte das instruções.
 
 ## Implementação e validação

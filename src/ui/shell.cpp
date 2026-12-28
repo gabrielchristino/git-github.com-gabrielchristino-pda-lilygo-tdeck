@@ -128,6 +128,9 @@ void Shell::alertClicked(lv_event_t *event) {
 void Shell::handle(const InputEvent &input) {
     InputEvent event = input;
     ++events_;
+#ifdef PDA_CHAT
+    used_ = true;
+#endif
     // Notifications consume input before an app can forward it to a remote host.
     if (alert_) { if (event.action == Action::Activate || event.action == Action::Home || event.action == Action::Backspace) system_->dismissNotification(); return; }
     if (call_) { handleCall(event); return; }
@@ -238,6 +241,7 @@ void Shell::tick() {
     else if (pendingItem_ >= 0) { const int item = pendingItem_; pendingItem_ = -1; if (!current_) openHomeItem(size_t(item)); }
     tickOverlays();
 #ifdef PDA_CHAT
+    morningSummary();
     if (current_ && current_->id == AppId::Chat) tickChat();
     else
 #endif

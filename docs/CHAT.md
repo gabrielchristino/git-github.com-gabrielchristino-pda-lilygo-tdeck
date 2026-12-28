@@ -21,9 +21,68 @@ use **ajuda notas**, **ajuda agenda**, **ajuda calendario**, **ajuda timer** ou 
 Se houver uma alteração aguardando confirmação, confirme ou cancele primeiro.
 
 Cadastros, alterações, exclusões e timers mostram uma prévia: envie **sim** ou **confirmar** para executar,
-ou **cancelar** / **não** para descartar. Enquanto houver uma prévia pendente,
+ou **cancelar** / **não** para descartar. Também valem `ok`, `isso` e `s`.
+Na prévia de um evento, lembrete ou alarme novo, responda só o que mudou (`melhor às 16h30`, `muda pra
+segunda`) para corrigir antes de confirmar. Enquanto houver uma prévia pendente,
 outro pedido não a substitui. Uma confirmação é consumida uma única vez.
 A troca de app conserva a conversa e a prévia na RAM; reiniciar as descarta.
+
+Brilho, som, abrir apps e os comandos do celular agem na hora, porque são
+fáceis de desfazer.
+
+## Do seu jeito
+
+| Função | Exemplos |
+| --- | --- |
+| Agenda | `o que tenho sexta?`, `como tá minha semana`, `tô livre amanhã de tarde?`, `quando é o dentista?` |
+| Marcar | `marca dentista sexta às 15h`, `tenho médico dia 18 às 3 da tarde`, `põe na agenda churrasco sábado 13h` |
+| Remarcar/cancelar pelo nome | `remarca dentista pra segunda às 10h`, `adia a reunião para 17h`, `cancela a academia de amanhã` |
+| Lembretes | `me lembra daqui a 2 horas de tirar o bolo`, `me lembra de comprar pão` (pergunta quando) |
+| Alarmes | `me acorda às 6h30`, `alarme 6h45 de segunda a sexta`, `meus alarmes`, `desliga o alarme das 6h30`, `muda o alarme das 6h30 para 7h` |
+| Notas e listas | `anota aí ...`, `põe ovos na lista de compras`, `o que tem na nota compras?`, `em qual nota escrevi horta?` |
+| Timer | `conta 3 minutos`, `me avisa quando passar 5 minutos`, `timer 1 hora e 20` |
+| Contatos | `me passa o zap da Marina`, `de quem é o número 98888-1111`, `novo contato Pedro 11 94444-3333` |
+| Datas | `que dia é hoje?`, `quantos dias faltam pro natal`, `que dia vai ser daqui 10 dias` |
+| Contas | `15% de 230`, `250 + 10%`, `raiz de 144`, `3 ao quadrado` |
+| Celular conectado | `tenho alguma mensagem?`, `pausa a música`, `que música é essa?`, `como tá o tempo?`, `cadê meu celular?`, `bateria do celular` |
+| Responder | `responde a Marina que já vou`, `responde: sim` (a mensagem mais nova), `manda whatsapp pra Marina: chego já` |
+| SMS | `manda sms pra Marina: já vou`, `avisa a mãe que vou atrasar`, `sms pro 11 98888-7777: oi` |
+| Resumo | `como tá meu dia?`, `resumo de amanhã`, `bom dia` |
+| Continuar | depois de `o que tenho sexta?`: `e sábado?`, `cancela o segundo`, `muda o primeiro pra 16h` |
+| O que faltou | `o que você não entendeu?`, `apaga os pedidos não entendidos` |
+| Apps e ajustes | `abre o mapa`, `quero jogar`, `aumenta o brilho`, `desliga o som` |
+
+Se nada for entendido, um erro de uma letra em palavras de comando (`lenbra`,
+`agneda`) é corrigido e o pedido entendido aparece na resposta.
+
+### Mensagens
+
+O celular precisa estar conectado. A prévia mostra para quem vai, por onde e o
+texto; só sai depois do `sim`. Sem texto (`manda sms pra Marina`), o chat pergunta
+o que escrever.
+
+- **Responder** usa a resposta rápida do aviso, então vale para WhatsApp e outros
+  apps que a oferecem, mas só enquanto o aviso existe. Começar uma conversa no
+  WhatsApp não é possível por esse caminho; o chat oferece SMS.
+- **SMS** sai pelo chip do celular, com o custo da operadora. O contato vem dos
+  Contatos, ou diga o número. Um aviso conta se o SMS saiu, falhou ou ficou sem
+  confirmação. Sem confirmação, confira no celular antes de repetir.
+- `manda mensagem` e `avisa` respondem a conversa aberta da pessoa; sem ela, usam
+  SMS. Se mais de uma conversa ou contato combina, o chat pede o nome completo.
+
+### Resumo do dia
+
+Mostra os compromissos que faltam, o próximo alarme, o tempo e os avisos não lidos.
+No primeiro uso entre 5h e 12h, aparece sozinho como aviso, uma vez por dia, se a
+conexão com o celular estiver ligada (o celular não precisa estar perto).
+`desliga o resumo da manhã` desativa.
+
+### Pedidos não entendidos
+
+Os 40 últimos ficam em `/requests.txt`, só neste aparelho: não vão para o celular,
+o relógio nem a cópia no SD. Repetidos aparecem uma vez.
+
+## Formas exatas
 
 | Função | Exemplos |
 | --- | --- |
@@ -44,7 +103,7 @@ A troca de app conserva a conversa e a prévia na RAM; reiniciar as descarta.
 | Telemetria | `qnt % de bateria ainda tem?`, `q horas sao` |
 
 Acentos não são necessários. As notas preservam o texto original, incluindo
-acentos e números. O campo comporta **80 bytes**; acentos ocupam mais de um byte.
+acentos e números. O campo comporta **160 bytes**; acentos ocupam mais de um byte.
 Veja [os comandos de leitura, edição e exclusão](CHAT-COMANDOS.md), incluindo
 referências como essa nota, posições, paginação e confirmações.
 Veja também [cálculos de calendário](CHAT-CALENDARIO.md): dias da semana,
@@ -52,7 +111,9 @@ intervalos, datas incompletas e dias úteis sem feriados.
 
 ## Datas, consultas e limites
 
-- Datas de cadastro exigem dia, mês, ano e relógio válido. Aceita
+- Datas de cadastro exigem relógio válido. Sem ano ou mês, vale a próxima vez
+  que a data acontece; a prévia mostra a data completa e o dia da semana. `às 3`
+  num evento vira 15:00 (de 1 a 5, sem dizer o período); `03:00` fica de madrugada. Aceita
   `evento Comprar pão 05/11/2026 09:00` ou
   `crie um evento para dia 5 de novembro de 2026 para comprar pão`.
   Sem horário, pergunta **Qual horário?**: responda `9h`, `09:00` ou
@@ -60,12 +121,15 @@ intervalos, datas incompletas e dias úteis sem feriados.
   limpar a conversa descarta também o pedido de horário. Ajuste o relógio em
   **Relógio → Ajustar hora**. Também aceita `crie um evento Comprar pão amanhã às 9h`
   e `me lembre de comprar leite hoje às 18h`. O fuso do PDA é respeitado;
-  datas relativas usam o relógio e datas explícitas precisam incluir ano.
+  datas relativas usam o relógio.
 - Eventos são cadastrados sem aviso; lembretes avisam no horário informado.
   Não há duração final implícita. O aparelho precisa permanecer ligado para
   emitir o aviso; o firmware não oferece despertar de aparelho desligado.
-- A agenda mostra o dia inteiro (até cinco itens, indicando os restantes), ou
-  o próximo compromisso. Filtros por tarde e feriados ainda não são oferecidos.
+- A agenda aceita dia, semana, fim de semana, mês, manhã, tarde e noite, em
+  páginas de cinco itens. Feriados ainda não são oferecidos.
+- Um alarme sem dias só sabe tocar na próxima vez que der a hora. Para outro dia
+  (`me acorda sexta às 6`), o chat explica e propõe um lembrete.
+- Itens mantidos só pelo relógio ou celular não são alterados pelo chat.
 - Contatos são procurados pelo nome salvo, primeiro exato e depois parcial.
   Se houver mais de um resultado, pede o nome completo. Parentescos não são
   inferidos: `meu pai` só encontra um contato cadastrado com esse nome.
@@ -82,8 +146,8 @@ intervalos, datas incompletas e dias úteis sem feriados.
   Não descarta instruções extras como `e apaga as notas` para iniciar um timer.
 - Cálculos usam o avaliador local: números, parênteses, +, -, *, / e palavras
   como vezes ou dividido por. Aceitam vírgula ou ponto decimal, não milhares.
-- Listas de compras, mapas, chamadas, alarmes recorrentes, configurações e
-  integrações externas ainda não estão conectados ao executor.
+- O chat não faz ligações, não busca endereços
+  no mapa e não apaga vários itens de uma vez.
 
 O modelo classifica intenções; não gera conversa livre. A execução depende de
 uma gramática explícita, argumentos válidos e confirmação no chat. O rótulo
@@ -95,7 +159,7 @@ não estabelecem 99% de confiabilidade para o conjunto do assistente.
 ## Dados e serviços internos
 
 `PdaServices` em `include/pda/assistant.h` fornece chamadas locais tipadas para
-notas, contatos, eventos, lembretes e timers, além das consultas. Usa `System`,
+notas, contatos, eventos, lembretes, alarmes e timers, além das consultas. Usa `System`,
 IDs, limites e snapshots existentes, sem abrir telas. Edições e exclusões
 invalidam somente a sessão de editor que apontava para o documento afetado.
 `Assistant` cuida da interpretação e da prévia, separadamente dos serviços.

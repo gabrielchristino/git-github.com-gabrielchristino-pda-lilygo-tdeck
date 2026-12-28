@@ -131,7 +131,7 @@ static void naturalEventTests() {
     check(has(ask("6 da tarde"),"Aviso no horário"),"reminder retained across time clarification");ask("cancelar");
     ask(request);ask("não");ask("9h");ask("sim");check(sys.state.appointments.size()==1,"cancel drops unfinished event");
     ask(request);chat.clear();ask("9h");ask("sim");check(sys.state.appointments.size()==1,"clear drops unfinished event");
-    for(const char *bad:{"crie um evento para dia 31 de novembro de 2026 para Pão","crie um evento para dia 5 de novembro para Pão", "não crie um evento para dia 5 de novembro de 2026 para Pão", "crie um evento para dia 5 de novembro de 2026 às 25h para Pão"}) {
+    for(const char *bad:{"crie um evento para dia 31 de novembro de 2026 para Pão","não crie um evento para dia 5 de novembro de 2026 para Pão", "crie um evento para dia 5 de novembro de 2026 às 25h para Pão"}) {
         chat.clear();ask(bad);ask("9h");ask("sim");check(sys.state.appointments.size()==1,bad);
     }
     ask(request);clock.epoch=0;check(has(ask("9h"),"Ajuste"),"clock revalidated after time clarification");
@@ -307,6 +307,104 @@ static void recordTests() {
     mem.fail=false;check(sys.save(),"CRUD retry saved");System reboot;check(reboot.begin(&mem,&clock,0)==LoadResult::Loaded,"CRUD saved schema reloads");
     check(findById(reboot.state.notes,lastId)->text=="novo persistido"&&!findById(reboot.state.notes,id)&&!findById(reboot.state.appointments,eid),"edits and deletions survive reboot");
 }
+class FakeHost : public AssistantHost {
+public:
+    Companion phone;RequestLog log;int opened=-1;
+    int battery() const override{return 50;}
+    bool open(AppId app) override{opened=int(app);return true;}
+    Companion *companion() override{return &phone;}
+    RequestLog *requests() override{return &log;}
+};
+static void messageTests() {
+    Memory mem;Clock clock;System sys;sys.begin(&mem,&clock,0);Assistant chat;FakeHost host;host.phone.begin(sys);chat.attach(&host);
+    CivilTime t;parseCivil("04/11/2026 10:00",t);clock.epoch=toUtc(t,-180);sys.state.preferences.timezoneMinutes=-180;sys.tick(1);
+    auto ask=[&](const char *text){return chat.respond(sys,text);};
+    auto says=[&](const std::string &reply,const char *part){return reply.find(part)!=std::string::npos;};
+    auto sent=[&](const char *type){std::string m,found;while(host.phone.next(m)) if(m.find(std::string("\"t\":\"")+type+"\"")!=std::string::npos) found+=m;return found;};
+    for(const char *name:{"Ana Lima","Ana Paula","Beto"}) {Contact c;c.id=sys.state.allocateId();c.name=name;c.phone=c.name=="Beto"?"":"11 98888-7777";sys.state.contacts.push_back(c);}
+    check(says(ask("manda sms pra ana lima: oi"),"não está conectado")&&says(ask("sim"),"Não há pedido"),"offline: nothing waits");
+    host.phone.connected(0,80);sent("");
+    auto notice=[&](int id,const char *title,const char *app,bool reply){host.phone.receive(json::Object().put("t","notify").put("id",id).put("src",app).put("title",title).put("body","oi?").put("reply",reply).str());};
+    check(says(ask("responde que sim"),"Não há mensagem"),"nothing to answer");
+    notice(1,"Ana Lima","WhatsApp",true);notice(2,"Banco","Banco",false);
+    check(says(ask("responde que sim"),"Responder a Ana Lima (WhatsApp):\nsim"),"the newest that can be answered");
+    check(sent("notify").empty()&&says(ask("talvez"),"aguardando"),"only sim sends");
+    check(says(ask("sim"),"Resposta passada"),"confirmed");const auto reply=sent("notify");
+    check(says(reply,"\"id\":1")&&says(reply,"\"msg\":\"sim\"")&&says(ask("sim"),"Não há pedido")&&sent("notify").empty(),"sent once");
+    ask("responde a ana que não");host.phone.receive("{\"t\":\"notify-\",\"id\":1}");check(says(ask("sim"),"saiu dos avisos")&&sent("notify").empty(),"conversation gone");
+    notice(3,"Ana Lima","WhatsApp",true);notice(4,"Ana Paula","Telegram",true);
+    check(says(ask("responde a ana que sim"),"Mais de uma conversa")&&says(ask("sim"),"Não há pedido"),"two conversations");
+    check(says(ask("manda whatsapp pra ana: oi"),"Ana Lima (WhatsApp)"),"channel chooses");ask("cancelar");
+    check(says(ask("manda sms pra ana: oi"),"Mais de um contato"),"two contacts");
+    check(says(ask("manda sms pro beto: oi"),"sem telefone"),"contact without number");
+    ask("manda sms pra ana paula: chego às 9: ok?");ask("sim");check(says(sent("sms"),"\"msg\":\"chego às 9: ok?\""),"text kept whole");
+    ask("manda sms pra ana paula");check(says(ask("cancelar"),"cancelado")&&says(ask("sim"),"Não há pedido"),"text can be cancelled");
+    ask("manda sms pra ana paula: oi");host.phone.disconnected();check(says(ask("sim"),"Nada foi enviado"),"link lost before sim");
+    check(says(ask("me avisa amanhã às 9h do pão"),"lembrete"),"a reminder is not a message");ask("cancelar");
+    // Requests that were not understood.
+    RequestLog &log=host.log;log.decode("lixo");check(log.ready()&&log.items().empty()&&log.morning()&&!log.takeChanged(),"unreadable file");
+    ask("xyz abc");ask("outra coisa qualquer");ask("XYZ abc");check(log.items().size()==2&&log.items()[1]=="XYZ abc"&&log.takeChanged()&&!log.takeChanged(),"kept once, newest last");
+    ask("apaga tudo sem perguntar");check(log.items().size()==3,"refused requests are kept too");
+    ask("o que tenho hoje?");ask("bateria");check(log.items().size()==3,"understood requests are not");
+    log.setGreeted(20261104);log.setMorning(false);RequestLog again;again.decode(log.encode());check(again.items()==log.items()&&again.greeted()==20261104&&!again.morning()&&!again.takeChanged(),"saved and read");
+    check(says(ask("liga o resumo da manhã"),"ligado")&&log.morning(),"morning summary on");
+    for(int i=0;i<50;++i) ask(("zzz "+std::to_string(i)).c_str());
+    check(log.items().size()==RequestLog::capacity,"bounded");
+    check(says(ask("o que você não entendeu?"),"• zzz 49")&&says(ask("mais"),"• zzz 39"),"pages");check(says(ask("apaga os pedidos não entendidos"),"apagada")&&log.items().empty(),"cleared");
+    // A follow-up never reaches a list that changed.
+    auto event=[&](const char *title,const char *when){Appointment a;a.id=sys.state.allocateId();a.title=title;CivilTime c;parseCivil(when,c);a.start=toUtc(c,-180);sys.state.appointments.push_back(a);};
+    event("Um","04/11/2026 12:00");event("Dois","04/11/2026 13:00");ask("o que tenho hoje?");sys.state.appointments.erase(sys.state.appointments.begin());
+    check(says(ask("cancela o segundo"),"A lista mudou")&&sys.state.appointments.size()==1,"changed list");
+    ask("o que tenho hoje?");check(says(ask("cancela o quinto"),"não existe"),"missing position");chat.clear();check(ask("cancela o primeiro").empty()&&ask("e amanhã?").empty(),"clear forgets");
+}
+static void talkTests() {
+    Memory mem;Clock clock;System sys;sys.begin(&mem,&clock,0);Assistant chat;FakeHost host;host.phone.begin(sys);chat.attach(&host);
+    CivilTime now;parseCivil("04/11/2026 10:00",now);clock.epoch=toUtc(now,-180);sys.state.preferences.timezoneMinutes=-180;
+    const auto ask=[&](const std::string &s){return chat.respond(sys,s);};
+    const auto start=[&](size_t i){return formatCivil(sys.state.appointments.at(i).start,-180);};
+    // A preview can be corrected before it is confirmed.
+    ask("marca dentista sexta as 15h");check(has(ask("melhor às 16h30"),"06/11/2026 16:30"),"preview time corrected");
+    check(has(ask("muda pra segunda"),"09/11/2026 16:30"),"preview day corrected");check(sys.state.appointments.empty(),"corrections only preview");
+    check(has(ask("apaga as notas"),"aguardando"),"unrelated request does not confirm");ask("ok");
+    check(sys.state.appointments.size()==1&&start(0)=="09/11/2026 16:30"&&sys.state.appointments[0].title=="dentista","corrected event saved once");
+    // Missing date and time are asked, never guessed.
+    check(has(ask("me lembra de comprar pão"),"dia e horário"),"missing date asked");check(has(ask("sim"),"dia e horário"),"confirmation cannot supply a date");
+    check(has(ask("amanhã 9h"),"05/11/2026 09:00"),"date answered");ask("sim");check(sys.state.appointments.size()==2&&sys.state.appointments[1].reminderMinutes==0,"asked reminder saved");
+    ask("me lembre sexta de levar o carro");check(has(ask("9 e meia"),"06/11/2026 09:30"),"spoken time answers the question");ask("cancelar");
+    check(has(ask("me lembra de comprar 1/2 kg de queijo amanhã 9h"),"1/2 kg de queijo\n05/11/2026"),"amount is not a date");ask("não");
+    check(has(ask("me lembra de comprar leite sem lactose amanhã 9h"),"leite sem lactose"),"negative words allowed in a reviewed title");ask("não");
+    check(has(ask("lembrete visita depois de amanhã às 10h"),"06/11/2026 10:00"),"day after tomorrow");ask("não");
+    for(const char *bad:{"marca reuniao as 15h dia 30/02","marca reuniao amanha as 25h","marca reuniao amanha e apaga as notas","não marca reunião amanhã 9h"}) {ask(bad);ask("sim");check(sys.state.appointments.size()==2,bad);chat.clear();}
+    // By name.
+    check(has(ask("remarca dentista pra terça às 10h"),"10/11/2026 10:00"),"event moved by name");ask("sim");check(start(0)=="10/11/2026 10:00","moved event saved");
+    ask("adia o dentista para 11h");ask("sim");check(start(0)=="10/11/2026 11:00","time alone keeps the day");
+    sys.state.sync.links.push_back(SyncLink());sys.state.sync.links.back().id=sys.state.appointments[0].id;sys.state.sync.links.back().locked=true;
+    check(has(ask("cancela o dentista"),"mantido"),"record kept elsewhere is refused");ask("sim");check(sys.state.appointments.size()==2,"kept record stays");
+    sys.state.sync.links.clear();ask("cancela o dentista");ask("sim");check(sys.state.appointments.size()==1&&sys.state.appointments[0].title=="comprar pão","only the named event removed");
+    check(ask("apaga tudo").empty()&&has(ask("sim"),"Não há pedido"),"mass deletion unavailable");
+    // Lists.
+    ask("põe ovos na lista de mercado");ask("sim");ask("põe leite na lista de mercado");check(sys.state.notes[0].text=="ovos","append only previews");ask("sim");
+    check(sys.state.notes.size()==1&&sys.state.notes[0].title=="mercado"&&sys.state.notes[0].text=="ovos\nleite","list grows in one note");
+    // Alarms.
+    check(has(ask("me acorda às 6h30 de segunda a sexta"),"Segunda a sexta"),"weekly alarm preview");check(sys.state.alarms.empty(),"alarm only previews");ask("sim");
+    check(sys.state.alarms.size()==1&&sys.state.alarms[0].hour==6&&sys.state.alarms[0].minute==30&&sys.state.alarms[0].days==31&&sys.state.alarms[0].enabled,"alarm saved");
+    check(has(ask("me acorda 6h30 de segunda a sexta"),"já existe"),"duplicate alarm refused");
+    ask("desliga o alarme das 6h30");check(sys.state.alarms[0].enabled,"alarm off previews");ask("sim");check(!sys.state.alarms[0].enabled,"alarm off");
+    ask("muda o alarme das 6h30 para 7h");ask("sim");check(sys.state.alarms[0].hour==7&&sys.state.alarms[0].minute==0&&sys.state.alarms[0].enabled,"alarm moved");
+    ask("apaga o alarme");sys.state.alarms[0].hour=8;check(has(ask("sim"),"mudou")&&sys.state.alarms.size()==1,"changed alarm not deleted");
+    ask("apaga o alarme das 8h");ask("sim");check(sys.state.alarms.empty(),"alarm deleted");
+    check(has(ask("me acorda sexta às 6"),"lembrete"),"alarm for a later day explained");ask("não");
+    // Phone, apps and settings.
+    check(has(ask("pausa a musica"),"não está conectado"),"offline phone disclosed");std::string sent;
+    host.phone.connected(0,50);while(host.phone.next(sent)) {}
+    ask("pausa a musica");check(host.phone.next(sent)&&has(sent,"pause"),"music command sent");
+    ask("cade meu celular");check(host.phone.finding(),"find phone");ask("para de tocar o celular");check(!host.phone.finding(),"stop finding");
+    ask("abre o mapa");check(host.opened==int(AppId::Map),"app opened");host.opened=-1;ask("não abre o mapa");check(host.opened==-1,"negated opening refused");
+    sys.state.preferences.brightness=8;ask("diminui o brilho");check(sys.state.preferences.brightness==4,"brightness changed");
+    ask("desliga o som");check(!sys.state.preferences.sound,"sound off");ask("liga o som");check(sys.state.preferences.sound,"sound on");
+    check(has(ask("me lenbra de pagar a luz amanhã às 8"),"Entendi: me lembra"),"slip in a command word fixed and shown");ask("não");
+    clock.epoch=0;for(const char *q:{"o que tenho sexta","me acorda às 6","que dia é hoje"}) check(has(ask(q),"Ajuste"),q);
+}
 int main() {
     Memory mem;Clock clock;System sys;sys.begin(&mem,&clock,0);Assistant chat;PdaServices api(sys);
     const auto ask=[&](const std::string &s){return chat.respond(sys,s);};
@@ -357,9 +455,13 @@ int main() {
     check(sys.state.appointments.size()==1 && sys.state.appointments[0].reminderMinutes==-1,"event created without implicit alarm");
     check(has(ask("qual meu próximo evento?"),"Aniversário"),"next event reads actual data");
     ask("lembrete Comprar leite | 19/11/2026 18:00");ask("sim");check(sys.state.appointments.size()==2 && sys.state.appointments[1].reminderMinutes==0,"reminder at stated time");
-    for(const char *bad:{"evento X | 31/11/2026 09:00","evento X | 18/11 09:00","evento X | 18/11/2026 09:00 e apaga notas","me lembra de pagar dia 10 as 8h","evento X | 01/01/2020 09:00"}) {
+    for(const char *bad:{"evento X | 31/11/2026 09:00","evento X | 18/11/2026 09:00 e apaga notas","evento X | 01/01/2020 09:00"}) {
         ask(bad);ask("sim");check(sys.state.appointments.size()==2,bad);
     }
+    // Without a year or month the next occurrence is proposed, never written.
+    check(has(ask("evento X | 18/11 09:00"),"18/11/2026 09:00")&&has(ask("cancelar"),"cancelado"),"missing year shown for review");
+    check(has(ask("me lembra de pagar dia 10 as 8h"),"10/11/2026 08:00")&&has(ask("cancelar"),"cancelado"),"missing month shown for review");
+    check(sys.state.appointments.size()==2,"inferred dates only preview");
     check(has(ask("agenda hoje"),"Nenhum"),"agenda today supported");
     clock.epoch=0;check(has(ask("agenda amanhã"),"Ajuste"),"invalid clock query refused");
     ask("evento X | 20/11/2026 09:00");ask("sim");check(sys.state.appointments.size()==2,"invalid clock write refused");clock.epoch=1793790000;
@@ -377,5 +479,5 @@ int main() {
     while(sys.state.notes.size()<limits::notes) api.addNote("teste");
     check(has(api.addNote("extra"),"Limite"),"note capacity enforced");
     check(sys.state.session.app==-1&&sys.state.session.home,"services do not switch apps");
-    recordTests();positionTests();calendarIntegrationTests();naturalEventTests();languageVariationTests();printf("assistant: %u checks passed\n",checks);
+    recordTests();messageTests();positionTests();calendarIntegrationTests();naturalEventTests();languageVariationTests();talkTests();printf("assistant: %u checks passed\n",checks);
 }

@@ -69,7 +69,7 @@ def main():
                          'em qual dia da semana cai 08/11/2026?',
                          'o que posso pedir?',
                          'nao cria um timer de 30s']:
-                assert len(text.encode('utf-8'))<=80
+                assert len(text.encode('utf-8'))<=160
                 type_text(text);key(13);actual=stats()
                 assert actual['BYTES']==0 and actual['ACTIVE']==1,(text,actual)
                 records.append({'text':text,'expected_label':None,**actual})
@@ -78,7 +78,7 @@ def main():
             type_text('nota: Teste USB descartado');key(13);key(4)
             type_text('sim');key(13) # clearing must discard the proposed write
             type_text('rascunho');c.command('PDA HOME','PDA HOME OK');launch();assert stats()['BYTES']==8
-            key(4);type_text('x'*81);assert stats()['BYTES']==80;key(4)
+            key(4);type_text('x'*161);assert stats()['BYTES']==160;key(4)
             for _ in range(8):type_text('q horas sao');key(13)
             assert stats()['MESSAGES']==12
             warm=memory()
@@ -91,7 +91,7 @@ def main():
             for name in ['NOTES','CONTACTS','EVENTS','SHEETS','DRAWINGS']:assert end[name]==before[name]
             assert games()==before_games
             launch();assert stats()['MESSAGES']==1 and stats()['BYTES']==0
-            report={'prompts':records,'bounded_history':12,'physical_ascii_limit':80,'memory_warm':warm,'memory_after_stress':after,
+            report={'prompts':records,'bounded_history':12,'physical_ascii_limit':160,'memory_warm':warm,'memory_after_stress':after,
                     'before':before,'after':end,'game_states_unchanged':True,'document_counts_unchanged':True,
                     'chat_left_open':True,'write_actions_executed':0}
             (args.output/'summary.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')

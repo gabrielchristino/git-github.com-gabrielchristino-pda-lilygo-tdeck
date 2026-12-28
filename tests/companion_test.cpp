@@ -149,6 +149,18 @@ static void phoneTests() {
     r.say("{\"t\":\"find\",\"n\":true}"); check(r.sys.timerAlertActive(), "find me"); r.say("{\"t\":\"find\",\"n\":false}"); check(!r.sys.timerAlertActive(), "found");
     r.phone.findPhone(true); r.step(31000); check(!r.phone.finding() && !r.last("findPhone").flag("n"), "find stops");
     r.phone.setBattery(79); check(r.last("status").text("t").empty(), "small battery change"); r.phone.setBattery(70); check(r.last("status").integer("bat") == 70, "battery");
+    // SMS: the phone's answer, a refusal, no answer and a lost link each end in one notice.
+    const size_t others = r.phone.notices().size();
+    check(!r.phone.sendSms("Ana", "", "oi") && !r.phone.sendSms("Ana", "123", ""), "sms needs number and text");
+    check(r.phone.sendSms("Ana", "+55 (11) 98888-1111", "já \"vou\""), "sms"); auto sms = r.last("sms");
+    check(sms.text("tel") == "+5511988881111" && sms.text("msg") == "já \"vou\"" && sms.integer("n") == 1, "sms sent to the phone");
+    r.say("{\"t\":\"sms\",\"n\":9,\"ok\":true}"); check(r.phone.notices().size() == others, "unknown result ignored");
+    r.say("{\"t\":\"sms\",\"n\":1,\"ok\":true}"); r.say("{\"t\":\"sms\",\"n\":1,\"ok\":true}");
+    check(r.phone.notices().size() == others + 1 && r.phone.notices()[0].title == "SMS enviado" && r.phone.notices()[0].local() && r.phone.takeBanner(banner), "sms result, once");
+    r.heard(); r.phone.dismiss(r.phone.notices()[0].id); check(r.heard().empty() && r.phone.notices().size() == others, "own notices stay here");
+    r.phone.sendSms("Ana", "123456", "a"); r.say("{\"t\":\"sms\",\"n\":2,\"ok\":false,\"why\":\"permission\"}"); check(r.phone.notices()[0].title == "SMS não enviado" && r.phone.notices()[0].text.find("Permitir") != std::string::npos, "sms refused");
+    r.phone.sendSms("Ana", "123456", "a"); r.step(125000); check(r.phone.notices()[0].title == "SMS sem confirmação", "sms without answer");
+    r.phone.sendSms("Bia", "123456", "a"); r.phone.disconnected(); check(r.phone.notices()[0].text.find("Bia") != std::string::npos && !r.phone.sendSms("Ana", "123456", "a"), "sms and a lost link");
     r.phone.disconnected(); r.phone.dismiss(120); std::string x; check(!r.phone.next(x) && !r.phone.online(), "offline");
 }
 int main() { jsonTests(); secureTests(); alarmTests(); phoneTests(); syncTests(); printf("companion: %d verificacoes OK\n", checks); }

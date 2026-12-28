@@ -46,10 +46,15 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar testes do sistema.' }
     & ./build/core_test.exe
     if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes do sistema.' }
-    & g++ -std=c++11 -Wall -Wextra -Werror -I include tests/assistant_test.cpp src/core/assistant.cpp src/core/calendar_math.cpp src/core/model.cpp src/core/datetime.cpp src/core/storage.cpp src/core/expression.cpp src/core/system.cpp src/core/games.cpp src/core/more_games.cpp -o build/assistant_test.exe
+    $assistant = 'assistant', 'assistant_talk', 'assistant_follow', 'language', 'companion', 'sync', 'json', 'calendar_math', 'model', 'datetime', 'storage', 'expression', 'system', 'games', 'more_games' | ForEach-Object { "src/core/$_.cpp" }
+    & g++ -std=c++11 -DPDA_CHAT -Wall -Wextra -Werror -I include tests/assistant_test.cpp src/apps/catalog.cpp $assistant -o build/assistant_test.exe
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar testes dos serviços do chat.' }
     & ./build/assistant_test.exe
     if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes dos serviços do chat.' }
+    & g++ -std=c++11 -DPDA_CHAT -Wall -Wextra -Werror -I include tests/assistant_requests.cpp src/apps/catalog.cpp $assistant -o build/assistant_requests.exe
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar os pedidos do dia a dia.' }
+    & ./build/assistant_requests.exe tests/assistant/dev.txt tests/assistant/held_out.txt tests/assistant/messages_dev.txt tests/assistant/messages_held.txt
+    if ($LASTEXITCODE -ne 0) { throw 'Falha nos pedidos do dia a dia.' }
     & g++ -std=c++11 -Wall -Wextra -Werror -I include tests/calendar_math_test.cpp src/core/calendar_math.cpp src/core/datetime.cpp -o build/calendar_math_test.exe
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar testes dos calculos de calendario.' }
     & ./build/calendar_math_test.exe

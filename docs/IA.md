@@ -33,8 +33,36 @@ flowchart TD
 
 Notas, eventos, lembretes, contatos, timers, calculadora, calendário, bateria e
 hora estão conectados conforme [os comandos](CHAT-COMANDOS.md) e
-[o calendário](CHAT-CALENDARIO.md). A classe `ABRIR_APP` ainda não abre telas no
-chat. Consultas de telefone usam os nomes salvos; parentescos não são inferidos.
+[o calendário](CHAT-CALENDARIO.md). Os apps são abertos pela gramática
+(`abre o mapa`); a classe `ABRIR_APP` sozinha só pede o nome do app. Consultas de telefone usam os nomes salvos; parentescos não são inferidos.
+
+## Linguagem do dia a dia
+
+O entendimento amplo vem de regras, não do modelo:
+
+- `src/core/language.cpp`: palavras, durações e datas/horas em qualquer posição.
+- `src/core/assistant_talk.cpp`: um método por assunto. Um pedido só é aceito
+  quando todas as palavras são conhecidas, fazem parte de uma data ou aparecem na
+  prévia; caso contrário a resposta é vazia e nada muda.
+- `src/core/assistant_follow.cpp`: mensagens, resumo do dia, continuação da conversa e a
+  lista do que não foi entendido. A continuação só reescreve o pedido completo, que passa
+  pelas mesmas regras e prévias.
+- `AssistantHost` (`assistant.h`): bateria, abrir apps e celular, ligados em `ui/chat.cpp`.
+
+`tests/assistant/*.txt` guarda pedidos reais e o que a resposta deve conter; rode
+`build/assistant_requests.exe -v tests/assistant/dev.txt`. Em 28/12/2026, com os
+arquivos escritos antes das mudanças:
+
+| Conjunto | Antes | Depois |
+| --- | --- | --- |
+| `dev.txt` (usado para ajustar) | 21 de 115 | 115 de 115 |
+| `held_out.txt` (primeira execução detalhada) | 14 de 86 | 85 de 86 |
+| `messages_dev.txt` (mensagens, resumo e continuação; usado para ajustar) | não medido | 45 de 45 |
+| `messages_held.txt` (primeira execução) | não medido | 31 de 31 |
+
+O erro restante (`depois de amanhã`) foi corrigido em seguida, então todos agora
+são regressão. Foram escritos pelo mesmo autor das regras: medem frases
+previstas, não toda a variedade de uso. Uma nova medição pede frases novas.
 
 ## Modelo atual
 

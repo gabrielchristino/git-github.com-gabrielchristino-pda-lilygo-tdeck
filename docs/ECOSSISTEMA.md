@@ -65,11 +65,19 @@ para confirmar, `put` e `del` para mudar e `sync-done` no fim. Um `ack` só leva
 marca do registro quando o conteúdo ficou igual nos dois; sem ela, a próxima lista
 corrige a diferença, mesmo que a conexão tenha caído antes do `put`.
 
+SMS: `{"t":"sms","n":1,"tel":"...","msg":"..."}` do PDA, depois do `sim` da pessoa. O
+celular responde `{"t":"sms","n":1,"ok":true}` quando a rede aceita todas as partes, ou
+`"ok":false` com `why` (`permission`, `number`, `radio`, `unknown`). O PDA não repete o
+envio: sem resposta em 2 minutos, ou se a conexão cair, avisa que ficou sem confirmação.
+O número e o texto não vão para o registro do app. A permissão de SMS é pedida na tela
+do T-Deck no app.
+
 ## Testes
 
 - `tests/companion_test.cpp`: JSON, cifra, sincronização, avisos e alarmes.
 - `tests/bluetooth_peers_test.cpp`: ligação do celular junto com o teclado.
 - `tools/preview/phone_test.h`: telas do PDA.
+- `TDeckSmsTest` no app: permissão, partes, falha e silêncio, sem enviar SMS real.
 - `TDeckLinkTest` no app: conversa com o código real do PDA
   (`build/companion_host.exe`, criado por `tests/run.ps1`), com mudanças
   aleatórias e quedas. Precisa da variável `PDA_HOST` com o caminho do programa.

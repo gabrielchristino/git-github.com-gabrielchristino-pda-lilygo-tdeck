@@ -117,7 +117,7 @@ em `build/`.
 
 ## Entrada, tela, USB e áudio
 
-- A área do chat aceita 80 bytes; caracteres acentuados podem usar mais de um.
+- A área do chat aceita 160 bytes; o modelo só avalia até 80; caracteres acentuados podem usar mais de um.
   Limites de caracteres e bytes são diferentes. A validação preserva rascunhos
   UTF-8 e divide leituras sem cortar uma sequência multibyte.
 - WASD deve escrever texto no chat antes de passar pela navegação global. O

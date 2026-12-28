@@ -37,6 +37,7 @@ public:
     size_t chatMessageCount() const { return chatMessages_.size(); }
     size_t chatDraftBytes() const { return chatInput_ ? strlen(lv_textarea_get_text(chatInput_)) : chatDraft_.size(); }
     int chatLastLabel() const { return chatLastLabel_; }
+    RequestLog &requests() { return requests_; } // Loaded and saved by the caller.
 #endif
 private:
     struct HomeItem {
@@ -47,6 +48,18 @@ private:
     struct ChatMessage { bool user; std::string text; };
     ChatClassifier chatClassifier_ = nullptr;
     Assistant assistant_;
+    struct AssistantLink : AssistantHost {
+        explicit AssistantLink(Shell &owner) : shell(owner) {}
+        int battery() const override;
+        bool open(AppId app) override;
+        Companion *companion() override { return shell.companion_; }
+        RequestLog *requests() override { return &shell.requests_; }
+        Shell &shell;
+    } assistantHost_{*this};
+    const AppInfo *chatOpen_ = nullptr;
+    RequestLog requests_;
+    bool used_ = false; // Someone touched the device since the last tick.
+    void morningSummary();
     std::vector<ChatMessage> chatMessages_;
     std::string chatDraft_;
     lv_obj_t *chatLog_ = nullptr, *chatInput_ = nullptr, *chatHint_ = nullptr;

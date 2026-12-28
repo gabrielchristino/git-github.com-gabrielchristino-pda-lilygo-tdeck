@@ -187,6 +187,7 @@ void setup() {
         shell.setBluetoothRemote(pda::hal::bluetoothRemote());
 #ifdef PDA_CHAT
         shell.setChatClassifier(pda::hal::chatClassify);
+        shell.requests().decode(pda::hal::readRequests());
 #endif
         companion.begin(systemState);
         shell.setPhone(companion, pda::hal::phoneControl());
@@ -234,6 +235,9 @@ void loop() {
             pda::maps::updateGps(positioned,lat,lon,sats);
         }
         shell.tick();
+#ifdef PDA_CHAT
+        if (shell.requests().takeChanged()) pda::hal::writeRequests(shell.requests().encode());
+#endif
         lv_timer_handler();
         pda::hal::powerTick();
         serialService();

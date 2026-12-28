@@ -7,7 +7,7 @@ implementa os aplicativos pessoais e persistência na flash interna.
 
 | Aplicativo | Implementado |
 | --- | --- |
-| Assistente | Chat offline, notas, contatos, agenda, timers, calculadora e cálculos de calendário |
+| Assistente | Chat offline em linguagem do dia a dia: agenda, lembretes, alarmes, notas e listas, contatos, timers, contas, apps, ajustes e celular |
 | Agenda | Criar, editar, buscar, excluir, início/fim e lembretes enquanto ligado |
 | Calendário | Mês, navegação em quatro direções, marcação de dias com eventos, vista diária |
 | Notas | Lista, busca, título, texto UTF-8 e salvamento automático |

@@ -63,7 +63,7 @@ public:
             mounted = LittleFS.begin(false);
         }
         if (!mounted) { mountMessage = "Falha ao montar area de dados"; return false; }
-        LittleFS.remove("/pda-a.bin"); LittleFS.remove("/pda-b.bin");
+        LittleFS.remove("/pda-a.bin"); LittleFS.remove("/pda-b.bin"); LittleFS.remove("/requests.txt"); LittleFS.remove("/requests.new");
         mountMessage = "Flash interna / LittleFS";
         return true;
     }
@@ -86,6 +86,20 @@ void beginStorage() {
     // Automatic first-use formatting is restricted to a completely blank area.
     if (erased && LittleFS.format()) mounted = LittleFS.begin(false);
     mountMessage = mounted ? "Flash interna / LittleFS" : "Area nao reconhecida. Preparar em Ajustes.";
+}
+std::string readRequests() {
+    std::string text; if (!mounted) return text;
+    FILE *file = fopen("/littlefs/requests.txt", "rb"); if (!file) return text;
+    char part[256]; for (size_t n; text.size() < 8192 && (n = fread(part, 1, sizeof(part), file)) > 0;) text.append(part, n);
+    fclose(file); return text;
+}
+bool writeRequests(const std::string &text) {
+    if (!mounted) return false;
+    FILE *file = fopen("/littlefs/requests.new", "wb"); if (!file) return false;
+    bool ok = fwrite(text.data(), 1, text.size(), file) == text.size();
+    if (fflush(file) != 0 || fsync(fileno(file)) != 0) ok = false;
+    if (fclose(file) != 0) ok = false;
+    return ok && rename("/littlefs/requests.new", "/littlefs/requests.txt") == 0; // LittleFS replaces the old one.
 }
 static bool writeExport(const std::string &path, const uint8_t *data, size_t size) {
     File file = SD.open(path.c_str(), FILE_WRITE);

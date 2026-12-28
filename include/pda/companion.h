@@ -6,6 +6,8 @@ struct PhoneNotice {
     int64_t id = 0, at = 0;
     std::string app, title, text;
     bool reply = false, unread = true;
+    bool local() const { return id <= localNotice; } // Written by the PDA itself.
+    static constexpr int64_t localNotice = -(int64_t(1) << 40);
 };
 struct PhoneMusic { std::string track, artist; bool playing = false; };
 struct PhoneWeather { bool valid = false; int temp = 0, high = 0, low = 0, code = 0; std::string text, place; };
@@ -42,6 +44,9 @@ public:
     void dismiss(int64_t id);
     void dismissAll();
     bool reply(int64_t id, const std::string &text);
+    // The phone answers with the result, which becomes a notice.
+    bool sendSms(const std::string &name, const std::string &number, const std::string &text);
+    void post(const std::string &app, const std::string &title, const std::string &text);
     void musicCommand(const char *name); // play, pause, next, previous, volumeup, volumedown
     void findPhone(bool on);
     bool finding() const { return finding_; }
@@ -57,8 +62,14 @@ private:
     PhoneNotice newest_;
     PhoneMusic music_; PhoneWeather weather_; PhoneCall call_;
     std::deque<std::string> out_;
+    struct Sms { int64_t id; std::string name; uint32_t since; };
+    std::vector<Sms> sms_;
+    int64_t nextLocal_ = PhoneNotice::localNotice, nextSms_ = 1;
+    uint32_t now_ = 0;
     void send(const std::string &message);
     void notify(const json::Value &m);
+    void insert(const PhoneNotice &notice);
+    void smsResult(const json::Value &m);
     void setTime(const json::Value &m);
 };
 // Characters the fonts can draw; emoji and other scripts are dropped.

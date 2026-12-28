@@ -45,7 +45,8 @@ void Companion::connected(uint32_t, int batteryPercent) {
 }
 void Companion::disconnected() {
     if (!online_) return;
-    online_ = false; finding_ = false; out_.clear(); call_ = PhoneCall(); music_ = PhoneMusic(); sync_.connected(); ++revision_;
+    for (const auto &x : sms_) post("SMS", "SMS sem confirmação", "Para " + x.name + ". A conexão caiu: confira no celular antes de repetir.");
+    sms_.clear(); online_ = false; finding_ = false; out_.clear(); call_ = PhoneCall(); music_ = PhoneMusic(); sync_.connected(); ++revision_;
 }
 void Companion::setBattery(int percent) {
     battery_ = percent;
@@ -72,10 +73,30 @@ void Companion::notify(const json::Value &m) {
         repeated = notices_[i].title == x.title && notices_[i].text == x.text; if (repeated) x.unread = notices_[i].unread;
         notices_.erase(notices_.begin() + i); break;
     }
+    if (!repeated) { insert(x); return; }
+    notices_.insert(notices_.begin(), x); ++revision_;
+}
+void Companion::insert(const PhoneNotice &x) {
     notices_.insert(notices_.begin(), x); if (notices_.size() > maxNotices) notices_.pop_back();
-    ++revision_;
-    if (repeated) return;
-    newest_ = x; banner_ = true;
+    ++revision_; newest_ = x; banner_ = true;
+}
+void Companion::post(const std::string &app, const std::string &title, const std::string &text) {
+    PhoneNotice x; x.id = nextLocal_--; x.at = system_->clockValid() ? system_->utc() : 0; x.app = app; x.title = title; x.text = text; insert(x);
+}
+bool Companion::sendSms(const std::string &name, const std::string &number, const std::string &text) {
+    std::string digits; for (const char c : number) if ((c >= '0' && c <= '9') || (c == '+' && digits.empty())) digits += c;
+    if (!online_ || digits.size() < 3 || digits.size() > 16 || text.empty() || text.size() > 480 || sms_.size() >= 8) return false;
+    sms_.push_back({nextSms_, name, now_});
+    send(json::Object().put("t", "sms").put("n", nextSms_++).put("tel", digits).put("msg", text).str()); return true;
+}
+void Companion::smsResult(const json::Value &m) {
+    for (size_t i = 0; i < sms_.size(); ++i) if (sms_[i].id == m.integer("n")) {
+        const std::string name = sms_[i].name, why = m.text("why"); sms_.erase(sms_.begin() + i);
+        if (m.flag("ok")) post("SMS", "SMS enviado", "Para " + name + ".");
+        else post("SMS", "SMS não enviado", "Para " + name + ". " + (why == "permission" ? "Falta permitir o envio de SMS: no app do celular, abra o T-Deck e toque em Permitir." :
+            why == "number" ? "O celular não aceitou o número." : why == "unknown" ? "O celular não informou se saiu. Confira antes de repetir." : "Confira o sinal e o chip do celular."));
+        return;
+    }
 }
 void Companion::setTime(const json::Value &m) {
     const int64_t utc = m.integer("utc"), zone = m.integer("tz", 10000);
@@ -91,6 +112,7 @@ void Companion::receive(const std::string &message) {
     const std::string type = m.text("t"); std::vector<std::string> answers;
     if (sync_.receive(m, answers)) { for (const auto &x : answers) send(x); ++revision_; return; }
     if (type == "notify") notify(m);
+    else if (type == "sms") smsResult(m);
     else if (type == "notify-") {
         const int64_t id = m.integer("id");
         notices_.erase(std::remove_if(notices_.begin(), notices_.end(), [&](const PhoneNotice &x) { return x.id == id; }), notices_.end());
@@ -116,7 +138,10 @@ void Companion::receive(const std::string &message) {
     }
 }
 void Companion::tick(uint32_t now) {
-    if (!online_) return;
+    now_ = now; if (!online_) return;
+    for (size_t i = 0; i < sms_.size(); ++i) if (uint32_t(now - sms_[i].since) >= 120000) {
+        post("SMS", "SMS sem confirmação", "Para " + sms_[i].name + ". O celular não respondeu: confira antes de repetir."); sms_.erase(sms_.begin() + i--);
+    }
     std::vector<std::string> lists; sync_.tick(now, lists); for (const auto &x : lists) send(x);
     if (finding_ && !findingSince_) findingSince_ = now | 1;
     if (finding_ && uint32_t(now - findingSince_) >= 30000) findPhone(false);
@@ -124,7 +149,7 @@ void Companion::tick(uint32_t now) {
 void Companion::read(int64_t id) { for (auto &x : notices_) if (x.id == id && x.unread) { x.unread = false; ++revision_; } }
 void Companion::readAll() { for (auto &x : notices_) if (x.unread) { x.unread = false; ++revision_; } }
 void Companion::dismiss(int64_t id) {
-    send(json::Object().put("t", "notify").put("n", "dismiss").put("id", id).str());
+    if (id > PhoneNotice::localNotice) send(json::Object().put("t", "notify").put("n", "dismiss").put("id", id).str());
     notices_.erase(std::remove_if(notices_.begin(), notices_.end(), [&](const PhoneNotice &x) { return x.id == id; }), notices_.end()); ++revision_;
 }
 void Companion::dismissAll() { while (!notices_.empty()) dismiss(notices_.front().id); }

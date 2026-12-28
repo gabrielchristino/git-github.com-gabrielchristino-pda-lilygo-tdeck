@@ -47,11 +47,11 @@ continua ligada ao mesmo ID e recusa a confirmação se o evento mudou.
 
 `hoje` e `amanhã` usam a data local do PDA e exigem relógio válido. Datas por
 extenso também podem vir depois do título. Sem horário, o chat pergunta; sem
-dia/mês/ano suficientes, pede uma data completa. Os demais cálculos de calendário
+dia nem horário, pergunta os dois. Os demais cálculos de calendário
 mantêm [suas próprias regras de datas incompletas](CHAT-CALENDARIO.md).
 
-O campo permanece limitado a 80 bytes. Não são feitas chamadas, abertura de apps,
-consultas externas ou operações em listas de compras. Pedidos compostos ou com
+O campo é limitado a 160 bytes. Não são feitas chamadas; mensagens pedem
+confirmação ([como funciona](CHAT.md#mensagens)). Pedidos compostos ou com
 restrições não atendidas não são reduzidos silenciosamente a uma duração válida.
 Nomes/títulos com palavras como `por favor` têm preferência sobre a interpretação
 de cortesia quando já existe uma correspondência exata.
@@ -79,7 +79,10 @@ Os textos de leitura são divididos em páginas de até 384 bytes, respeitando
 limites UTF-8; as listas mostram até cinco itens por página. `mais` continua.
 O texto original fica intacto. Editar pelo chat substitui o corpo completo:
 a prévia avisa isso. Para edições longas, use o editor do app; o campo do chat
-continua limitado a 80 bytes por mensagem.
+continua limitado a 160 bytes por mensagem.
+
+Depois de ler uma nota, `adiciona ovos nela` acrescenta uma linha. Depois de uma
+lista, `abre a segunda` e `apaga o último` também valem.
 
 ## Eventos e lembretes da agenda
 

@@ -303,7 +303,7 @@ void Shell::tickOverlays() {
     if (banner_ && (uint32_t(system_->now() - bannerSince_) >= bannerMs || !companion_->notice(bannerNotice_))) hideBanner();
     PhoneNotice notice;
     if (!call_ && companion_->takeBanner(notice)) {
-        if (system_->state.sync.sound) system_->chime();
+        if (system_->state.sync.sound && !notice.local()) system_->chime();
         const bool list = phoneOpen() && !phoneNotice_ && phoneTab_ == 0; // Already on the screen.
         if (!list) showBanner(notice);
     }

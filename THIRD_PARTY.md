@@ -38,8 +38,10 @@ A licença da referência está em [licenses/t-deck-os-MIT.txt](licenses/t-deck-
 - `src/ui/font_ui.c`: glifos rasterizados de Noto Sans, com suporte a português,
   sob SIL OFL 1.1: [licenses/NotoSans-OFL.txt](licenses/NotoSans-OFL.txt).
   `tools/generate_ui_assets.py` reproduz as fontes e os ícones próprios (`src/ui/icons.c`).
-- `data/ui/emoji.bin`: desenhos reduzidos de Noto Color Emoji, sob SIL OFL 1.1:
-  [licenses/NotoColorEmoji-OFL.txt](licenses/NotoColorEmoji-OFL.txt).
+- `data/ui/emoji.bin`: emojis do Twemoji 15.1 (<https://github.com/jdecked/twemoji>),
+  copyright 2019 Twitter, Inc e colaboradores, sob CC-BY 4.0:
+  [licenses/Twemoji-CC-BY-4.0.txt](licenses/Twemoji-CC-BY-4.0.txt). Alterados: reduzidos
+  a 15 e 24 pixels e a 16 cores; sinais escuros passaram a cinza.
 
 A sequência de inicialização e a pinagem de `src/hal/tdeck.cpp` foram adaptadas
 das referências locais e dos exemplos oficiais LilyGO T-Deck:

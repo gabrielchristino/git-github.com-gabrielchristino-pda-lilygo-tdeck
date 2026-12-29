@@ -1,4 +1,4 @@
-"""Flash the PDA by USB: first copy, map and emoji; explicitly migrate the older layouts with backup."""
+"""Flash the PDA by USB: first copy and map; explicitly migrate the older layouts with backup."""
 import argparse
 import hashlib
 import json
@@ -25,7 +25,7 @@ LEGACY = [NVS, (1, 0, 0xE000, 0x2000, 'otadata', 0),
           (0, 0x10, APP_OFFSET, 0x640000, 'app0', 0),
           (0, 0x11, 0x650000, 0x640000, 'app1', 0), FILES, COREDUMP]
 SINGLE = [NVS, (0, 0, APP_OFFSET, 0xC80000, 'factory', 0), FILES, COREDUMP]
-# Two copies of the firmware, for the updates from the phone, and the map and emoji apart.
+# Two copies of the firmware, for the updates from the phone, and the map apart.
 OTADATA_OFFSET = 0xE000
 OTA = [NVS, (1, 0, OTADATA_OFFSET, 0x2000, 'otadata', 0),
        (0, 0x10, APP_OFFSET, 0x300000, 'app0', 0),
@@ -58,7 +58,7 @@ def validate(target, installed, firmware_size, assets_size, migrate):
     if not 0 < firmware_size <= OTA[2][3]:
         raise ValueError('Firmware size exceeds the application partition or is empty')
     if not 0 < assets_size <= ASSETS[3]:
-        raise ValueError('Map and emoji exceed their partition or are empty')
+        raise ValueError('The map exceeds its partition or is empty')
     if installed != OTA:
         if not migrate:
             raise ValueError('Installed partition table differs. Use -MigratePartitions for the backed-up migration')
@@ -208,12 +208,12 @@ def main():
                 addresses.extend(['0x0', str(bootloader)])
             addresses.extend([hex(TABLE_OFFSET), str(table)])
         addresses.extend([hex(OTADATA_OFFSET), str(first_copy), hex(APP_OFFSET), str(firmware)])
-        # Map and emoji rarely change: compare before spending a minute on them.
+        # The map rarely changes: compare before spending a minute on them.
         content = assets.read_bytes()
         if run('md5', ASSETS[2], len(content)) != hashlib.md5(content).hexdigest():
             addresses.extend([hex(ASSETS[2]), str(assets)])
         else:
-            print('Map and emoji already installed', flush=True)
+            print('Map already installed', flush=True)
         write_started = True
         run('write_flash', '-z', '--flash_mode', 'keep', '--flash_freq', 'keep',
             '--flash_size', 'keep', *addresses)

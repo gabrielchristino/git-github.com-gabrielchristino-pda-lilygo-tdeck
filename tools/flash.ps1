@@ -12,7 +12,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Falha na compilação; nenhum firmware foi gravado.' }
     }
     & $pythonPath tools/assets/build_assets.py
-    if ($LASTEXITCODE -ne 0) { throw 'Falha ao montar os dados do mapa e emojis; nada foi gravado.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao montar os dados do mapa; nada foi gravado.' }
     if (!$Port) {
         $devicePorts = & $pythonPath -c 'import json; from serial.tools import list_ports; print(json.dumps([p.device for p in list_ports.comports() if p.vid == 0x303A and p.pid == 0x1001]))'
         $serialMatches = @($devicePorts | ConvertFrom-Json)

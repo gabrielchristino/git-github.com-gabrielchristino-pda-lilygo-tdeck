@@ -103,7 +103,7 @@ em `build/`.
 
 - O T-Deck medido tem flash de 16 MB e heap PSRAM de cerca de 8 MiB. DMA, pilhas
   e certas operações precisam da SRAM interna; ela não é somável livremente à PSRAM.
-- A flash tem duas cópias do sistema e uma partição de mapa e emojis. NVS e LittleFS
+- A flash tem duas cópias do sistema e uma partição de mapa. NVS e LittleFS
   mantêm endereços. Atualizar não requer apagar a flash ou o filesystem.
 - `esp_ota_mark_app_invalid_rollback_and_reboot()` deixou o aparelho travado; um
   reinício simples antes da confirmação já faz o bootloader voltar à versão anterior.

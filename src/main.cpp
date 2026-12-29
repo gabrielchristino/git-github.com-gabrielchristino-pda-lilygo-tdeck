@@ -18,6 +18,8 @@
 #include "pda/datetime.h"
 #include "pda/calendar_math.h"
 #include "pda/map.h"
+extern const uint8_t emojiStart[] asm("_binary_data_ui_emoji_bin_start");
+extern const uint8_t emojiEnd[] asm("_binary_data_ui_emoji_bin_end");
 static pda::System systemState;
 static pda::Shell shell;
 static pda::Companion companion;
@@ -208,10 +210,8 @@ void setup() {
 #endif
         companion.begin(systemState); companion.setUpdater(updater); shell.setUpdater(updater);
         shell.setPhone(companion, pda::hal::phoneControl());
-        size_t emojiBytes = 0; const uint8_t *emoji = nullptr;
-        if (pda::hal::assetsBegin()) emoji = pda::hal::assets().part("emoji", emojiBytes);
-        if (!pda_emoji_begin(emoji, emojiBytes)) Serial.println("PDA: emojis indisponiveis");
-        if (!pda::maps::load(pda::hal::assets())) Serial.println("PDA: mapa indisponivel");
+        if (!pda_emoji_begin(emojiStart, size_t(emojiEnd - emojiStart))) Serial.println("PDA: emojis indisponiveis");
+        if (!pda::hal::assetsBegin() || !pda::maps::load(pda::hal::assets())) Serial.println("PDA: mapa indisponivel");
         companion.restoreForecast(pda::hal::readSmall("weather"));
         shell.setEmojiRecent(pda::hal::readSmall("emoji"));
         shell.setLook(pda::hal::readSmall("look"));

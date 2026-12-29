@@ -12,7 +12,7 @@ bool pda_emoji_begin(const uint8_t *data, size_t size);
 unsigned pda_emoji_pages(void);
 unsigned pda_emoji_page_size(unsigned page);
 uint32_t pda_emoji_code(unsigned page, unsigned index);
-// Valid until eight more images are asked for: draw it at once. NULL if there is none.
+// Valid until the next image is asked for: draw it at once. NULL if there is none.
 const lv_img_dsc_t *pda_emoji_image(uint32_t code);
 #ifdef __cplusplus
 }

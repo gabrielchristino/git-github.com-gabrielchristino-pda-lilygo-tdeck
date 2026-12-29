@@ -126,7 +126,7 @@ inteiras idênticas encontrou apenas 8 bytes reaproveitáveis.
 
 Mover bases para SD mudaria o requisito de funcionamento sem cartão. Reduzir
 o recorte ou simplificar mais as linhas e apoios mudaria cobertura ou precisão.
-A ampliação da partição foi realizada em 04/11/2026; desde 28/12/2026 o mapa e os emojis têm [partição própria](PARTICOES.md);
+A ampliação da partição foi realizada em 04/11/2026; desde 28/12/2026 o mapa tem [partição própria](PARTICOES.md);
 ela libera margem para o aplicativo, sem reduzir o binário.
 
 A imagem foi instalada na COM4 com hash verificado. A validação por USB e

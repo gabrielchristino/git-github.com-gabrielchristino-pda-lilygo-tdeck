@@ -1,4 +1,4 @@
-"""Builds assets.bin: the map, the addresses and the emoji, for the assets partition.
+"""Builds assets.bin: the map and the addresses, for the assets partition.
 
 python tools/assets/build_assets.py [OUT]   (default build/assets.bin)
 
@@ -68,7 +68,6 @@ def build():
         ('postcode', pack('I', a['addressPostcodes'])),
         ('ranges', rows('tbH', a['addressRanges'])),
         ('anchors', bytes(a['addressAnchors'])),
-        ('emoji', (ROOT / 'data/ui/emoji.bin').read_bytes()),
     ]
     version = int(re.search(r'assetsFormat = (\d+)', (ROOT / 'include/pda/assets.h').read_text(encoding='utf-8')).group(1))
     start = 24 + 16 * len(parts)

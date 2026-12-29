@@ -8,7 +8,7 @@ Há um único firmware padrão, `tdeck`, com Assistente incluído.
 | --- | --- |
 | `flash.ps1`, `flash_device.py` | Compilar, conferir layout, fazer backup e gravar o aplicativo; migração explícita com `-MigratePartitions` |
 | `version.py`, `pio_version.py` | Gravar a versão na imagem e gerar o manifesto da [atualização pelo celular](../docs/OTA.md) |
-| `assets/build_assets.py` | Juntar mapa e emojis em `assets.bin` |
+| `assets/build_assets.py` | Montar o mapa em `assets.bin` |
 | `device.py` | Console de diagnóstico e controle USB |
 | `device_connection.py` | Transporte USB compartilhado pelos testes |
 | `memory_report.py`, `profile_memory.py` | Medir ELF, heaps e reservas temporárias de PSRAM |

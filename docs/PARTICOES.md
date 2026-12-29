@@ -10,13 +10,13 @@ sistema, para [atualizar pelo celular](OTA.md) e voltar sozinho se a nova falhar
 | otadata, qual cópia inicia | 0xe000 | 8 KiB |
 | app0, sistema | 0x10000 | 3 MiB |
 | app1, sistema | 0x310000 | 3 MiB |
-| assets, mapa e emojis | 0x610000 | 6,5 MiB |
+| assets, mapa | 0x610000 | 6,5 MiB |
 | Documentos LittleFS, rótulo spiffs | 0xc90000 | 3,375 MiB |
 | Coredump | 0xff0000 | 64 KiB |
 
 NVS, LittleFS e coredump têm os mesmos endereços e tamanhos dos layouts anteriores
 (dois slots de 6,25 MiB; depois uma única `factory` de 12,5 MiB). O firmware ocupa
-1,67 MB, 53% de uma cópia; `assets`, 5,56 MB. O bootloader não é regravado: o
+2,17 MB, 69% de uma cópia; `assets`, 4,16 MB. O bootloader não é regravado: o
 instalado já tem a volta automática.
 
 ## Compilar e migrar

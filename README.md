@@ -41,7 +41,7 @@ Assistente. Cada aplicativo tem sua cor na barra superior, com seta de voltar.
 [Atualização pelo celular](docs/OTA.md): versões novas chegam por Bluetooth, com volta
 automática à anterior. [Uso de memória](docs/MEMORIA.md) e [partições](docs/PARTICOES.md):
 16 MB de flash, aproximadamente 8 MiB de PSRAM, duas cópias do sistema de 3 MiB
-(1,67 MB em uso) e 6,5 MiB para mapa e emojis.
+(2,17 MB em uso, com os emojis) e 6,5 MiB para o mapa.
 
 [Assistente offline](docs/CHAT.md): incluído no firmware padrão `tdeck`, com
 consultas, cadastros e alterações pelos serviços locais do PDA.
@@ -146,7 +146,7 @@ pio run -e tdeck
 ./tools/flash.ps1 -Port COM4 -SkipBuild
 ```
 
-A atualização por cabo grava o sistema, e o mapa com os emojis se mudaram, preservando
+A atualização por cabo grava o sistema, e o mapa se mudou, preservando
 partições, bootloader e arquivos do PDA. O script confere primeiro o layout
 instalado e exige salvamento confirmado. Para migrar de um layout
 anterior, use uma vez:

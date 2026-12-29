@@ -32,8 +32,8 @@ mesmo se o sistema estiver congelado.
 
 ## Mapa e emojis
 
-Ficam na partição `assets`, fora do firmware, e por isso cada envio tem 1,7 MB em vez
-de 7,2 MB. A imagem declara o formato de `assets` que usa. Se uma versão futura
+Os emojis (0,33 MB) vão dentro do sistema e chegam pelo celular com ele. O mapa fica
+na partição `assets`, fora do firmware, e só muda pelo cabo. A imagem declara o formato de `assets` que usa. Se uma versão futura
 precisar de outro, o app avisa que ela só entra pelo cabo.
 
 ## Tempo medido
@@ -73,7 +73,7 @@ git push origin v0.3.0
 - O ambiente `tdeck_rollback_test` gera uma versão que nunca se confirma e desiste em
   60 s; com `PLATFORMIO_BUILD_FLAGS=-DPDA_HANG_TEST` ela congela aos 20 s.
 - `PDA UPDATE` na USB mostra versão, cópia em uso, porcentagem e a última desfeita;
-  `PDA ASSETS` confere mapa e emojis; `PDA PHONE` mostra sinal e intervalo.
+  `PDA ASSETS` confere o mapa; `PDA PHONE` mostra sinal e intervalo.
 - No celular, `tdeck-release-url.txt` na pasta externa do app aponta para outro
   endereço de versões, no formato da API do GitHub.
 

@@ -22,7 +22,7 @@ try {
     & ./build/bluetooth_peers_test.exe
     if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes dos destinos BLE.' }
     & $testPython tools/assets/build_assets.py
-    if ($LASTEXITCODE -ne 0) { throw 'Falha ao montar os dados do mapa e emojis.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao montar os dados do mapa.' }
     & g++ -std=c++11 -Wall -Wextra -Werror -I include tests/assets_test.cpp src/core/assets.cpp -o build/assets_test.exe
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar testes dos dados separados.' }
     & ./build/assets_test.exe

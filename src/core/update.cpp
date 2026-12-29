@@ -60,7 +60,7 @@ std::string Updater::receive(const json::Value &m, uint32_t now) {
     if (code == "latest") result("O T-Deck já está na versão mais nova.");
     else if (code == "rolled") result("A última versão não funcionou neste T-Deck antes. Espere a próxima.");
     else if (code == "offline") result("O celular está sem internet.");
-    else if (code == "cable") result("Esta versão traz mapa ou emojis novos: instale pelo cabo.");
+    else if (code == "cable") result("Esta versão traz um mapa novo: instale pelo cabo.");
     else if (code == "failed") result("Não foi possível baixar a versão nova.");
     else { since_ = now; ++revision_; } // checking, sending
     return "";
@@ -74,7 +74,7 @@ std::string Updater::block(const std::string &frame, uint32_t now) {
     if (!done_) { // Nothing is written before the first block shows what it is.
         const auto image = describeImage(data + 5, bytes);
         if (!image.valid || image.project != "pda-os") return fail("image", "O arquivo recebido não é do T-Deck.");
-        if (image.assets != assetsFormat) return fail("cable", "Esta versão traz mapa ou emojis novos: instale pelo cabo.");
+        if (image.assets != assetsFormat) return fail("cable", "Esta versão traz um mapa novo: instale pelo cabo.");
         incoming_ = image.version;
     }
     if (!target_->write(data + 5, bytes)) return fail("write", "Não foi possível gravar a versão nova.");

@@ -164,8 +164,9 @@ static void fontReferenceCaptures() {
 int main() {
     lv_init();
     static std::vector<uint8_t> assetData; { std::ifstream file(PDA_ASSETS_PATH,std::ios::binary); assetData.assign(std::istreambuf_iterator<char>(file),{}); }
-    static pda::Assets assets; size_t emojiBytes=0; require(assets.open(assetData.data(),assetData.size())&&pda::maps::load(assets),"assets load");
-    const auto *emoji=assets.part("emoji",emojiBytes); require(pda_emoji_begin(emoji,emojiBytes)&&pda_emoji_pages()==6,"emoji load");
+    static pda::Assets assets; require(assets.open(assetData.data(),assetData.size())&&pda::maps::load(assets),"assets load");
+    static std::vector<uint8_t> emoji; { std::ifstream file(PDA_EMOJI_PATH,std::ios::binary); emoji.assign(std::istreambuf_iterator<char>(file),{}); }
+    require(!pda_emoji_begin(emoji.data(),emoji.size()-1)&&pda_emoji_begin(emoji.data(),emoji.size())&&pda_emoji_pages()==6,"emoji load");
     auditGameCorpus(); static lv_color_t pixels[320*40]; static lv_disp_draw_buf_t buffer;
     lv_disp_draw_buf_init(&buffer,pixels,nullptr,320*40);
     static lv_disp_drv_t display; lv_disp_drv_init(&display); display.hor_res=320; display.ver_res=240;

@@ -30,7 +30,6 @@ int main() {
         meta[5] == reference::coverage.maxY && meta[6] == reference::gridMeters && meta[7] == reference::gridColumns && meta[8] == reference::gridRows &&
         size_t(meta[9]) == mapNames.count && size_t(meta[10]) == addressNames.count);
     assert(!assets.part("nothing", count) && !count);
-    size_t emoji = 0; const auto *pictures = assets.part("emoji", emoji); assert(pictures && !memcmp(pictures, "EMJ1", 4));
 
     std::ifstream file("build/assets.bin", std::ios::binary); std::vector<uint8_t> good((std::istreambuf_iterator<char>(file)), {});
     pda::Assets other; const std::vector<uint8_t> blank(4096, 0xff);

@@ -123,8 +123,8 @@ que possa ficar obsoleto após uma edição.
 
 O SD é opcional. Cada exportação cria um diretório novo com snapshot completo,
 TXT, CSV e PBM. CSV contém valores; o snapshot conserva fórmulas e rascunhos.
-Atualizações chegam [pelo celular](OTA.md) ou pelo cabo, mantendo os arquivos. Mapa e
-emojis ficam na partição `assets`, lida direto da flash.
+Atualizações chegam [pelo celular](OTA.md) ou pelo cabo, mantendo os arquivos. O mapa
+fica na partição `assets`, lida direto da flash; os emojis vão dentro do sistema.
 
 ## Extensões futuras
 
@@ -140,7 +140,7 @@ como prontas.
 - [LVGL e entradas](https://docs.lvgl.io/8.3/overview/indev.html).
 - [littlefs e recuperação após falta de energia](https://github.com/littlefs-project/littlefs).
 - [Fonte Noto Sans e licença local](../licenses/NotoSans-OFL.txt).
-- [Noto Color Emoji](../licenses/NotoColorEmoji-OFL.txt), em `data/ui/emoji.bin`, gerado por `tools/generate_emoji.py`.
+- [Twemoji](../licenses/Twemoji-CC-BY-4.0.txt), em `data/ui/emoji.bin`, gerado por `tools/generate_emoji.py`.
 - [Registro de validação](../VALIDACAO.md).
 
 ## Assistente e serviços locais

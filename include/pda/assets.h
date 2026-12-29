@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 namespace pda {
-// Map and emoji live in their own partition, apart from the two copies of the
+// The map lives in its own partition, apart from the two copies of the
 // firmware (docs/OTA.md). Change this number when a firmware can no longer
 // read the older file: such an update needs the cable.
 // tools/assets/build_assets.py and tools/version.py read it from here.

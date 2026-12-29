@@ -2,6 +2,7 @@
 #include "pda/assets.h"
 #include "pda/emoji.h"
 #include <algorithm>
+#include <cstdio>
 namespace pda {
 namespace { constexpr uint32_t weatherEveryMs = 30 * 60000, weatherWaitMs = 60000; }
 std::string printable(const std::string &text) {
@@ -51,6 +52,7 @@ void Companion::connected(uint32_t now, int batteryPercent) {
     json::Object version; version.put("t", "ver").put("fw", updater_ ? updater_->version() : "PDA-OS").put("hw", "T-Deck");
     if (updater_) {
         version.put("v", updater_->version()).put("assets", assetsFormat);
+        if (updater_->takesMap()) { char id[9]; snprintf(id, sizeof(id), "%08x", unsigned(updater_->mapId())); version.put("map", id); }
         if (!updater_->failed().empty()) version.put("bad", updater_->failed());
         if (updater_->state() == Updater::State::Ready) version.put("next", updater_->incoming());
     }

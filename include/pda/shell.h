@@ -28,6 +28,7 @@ public:
     void setBatteryStats(const BatteryStats &stats);
     void setBluetoothRemote(const BluetoothRemote &remote) { remote_ = remote; }
     void setPhone(Companion &companion, const PhoneControl &control) { companion_ = &companion; phone_ = control; }
+    static void showMapInstall(int percent); // Before begin(): nothing else is on the screen yet.
     void setUpdater(Updater &updater) { updater_ = &updater; }
     bool takeRestart() { const bool restart = restart_; restart_ = false; return restart; } // Into the new version.
     bool openBluetoothPeers();

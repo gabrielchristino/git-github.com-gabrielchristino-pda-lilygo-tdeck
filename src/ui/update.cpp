@@ -5,6 +5,24 @@
 #include <algorithm>
 namespace pda {
 namespace { constexpr uint32_t quietMs = 30000; }
+void Shell::showMapInstall(int percent) {
+    static lv_obj_t *box = nullptr, *bar = nullptr;
+    if (!box) {
+        box = lv_obj_create(lv_layer_top()); lv_obj_remove_style_all(box); lv_obj_set_size(box, 320, 240);
+        lv_obj_set_style_bg_color(box, lv_color_hex(style::surface), 0); lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
+        auto line = [&](const char *text, const lv_font_t *font, int y, uint32_t color) {
+            auto *label = lv_label_create(box); lv_obj_set_pos(label, 20, y); lv_obj_set_width(label, 280); lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
+            lv_obj_set_style_text_font(label, font, 0); lv_obj_set_style_text_color(label, lv_color_hex(color), 0); lv_label_set_text(label, text);
+        };
+        line("Instalando o mapa novo", &pda_font_title, 72, style::ink);
+        line("Se desligar, continua ao ligar.", &pda_font, 142, style::muted);
+        bar = lv_bar_create(box); lv_obj_set_pos(bar, 40, 114); lv_obj_set_size(bar, 240, 12); lv_bar_set_range(bar, 0, 100);
+        lv_obj_set_style_bg_color(bar, lv_color_hex(style::card), 0); lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0); lv_obj_set_style_radius(bar, 6, 0);
+        lv_obj_set_style_bg_color(bar, lv_color_hex(style::selected), LV_PART_INDICATOR); lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, LV_PART_INDICATOR); lv_obj_set_style_radius(bar, 6, LV_PART_INDICATOR);
+    }
+    lv_bar_set_value(bar, percent, LV_ANIM_OFF); lv_refr_now(nullptr);
+    if (percent >= 100) { lv_obj_del(box); box = bar = nullptr; }
+}
 void Shell::updateClicked(lv_event_t *event) {
     auto *self = static_cast<Shell *>(lv_event_get_user_data(event));
     self->updateAct_ = lv_event_get_target(event) == self->updateButtons_[1] ? UpdateAct::Restart : UpdateAct::Close;
@@ -36,9 +54,11 @@ void Shell::buildUpdate() {
         lv_obj_set_style_text_font(label, font, 0); lv_obj_set_style_text_color(label, lv_color_hex(color), 0); lv_label_set_text(label, text.c_str()); return label;
     };
     const bool ready = state == Updater::State::Ready, receiving = state == Updater::State::Receiving;
-    line(ready ? "Versão nova pronta" : "Atualizar o sistema", &pda_font_title, 10, style::accentText(style::selected));
+    const bool map = updater_->isMap() && (ready || receiving);
+    line(ready ? map ? "Mapa novo pronto" : "Versão nova pronta" : map ? "Atualizar o mapa" : "Atualizar o sistema", &pda_font_title, 10, style::accentText(style::selected));
     std::string text = "Versão " + updater_->version() + "\n";
-    if (ready) text = updater_->incoming() + "\nReiniciar leva alguns segundos e seus dados ficam. Também vale na próxima vez que ligar.";
+    if (ready && map) text = "Reiniciar instala o mapa, com o progresso na tela. Seus dados ficam. Também vale na próxima vez que ligar.";
+    else if (ready) text = updater_->incoming() + "\nReiniciar leva alguns segundos e seus dados ficam. Também vale na próxima vez que ligar.";
     else if (receiving) text += "Você pode continuar usando.";
     else if (state == Updater::State::Asking) text += "Procurando pelo celular…";
     else if (state == Updater::State::Result) text += updater_->text();

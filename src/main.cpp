@@ -198,6 +198,7 @@ void setup() {
     Serial.begin(115200);
     ready = pda::hal::begin();
     if (ready) {
+        pda::hal::mapInstall(pda::Shell::showMapInstall);
         pda::hal::gpsBegin();
         heap_caps_malloc_extmem_enable(1024);
         pda::hal::beginStorage();

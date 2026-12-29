@@ -135,7 +135,7 @@ void Workspace::mapScreen() {
     lv_obj_add_event_cb(mapCanvas_,mapTouch,LV_EVENT_PRESSING,this);
     lv_obj_add_event_cb(mapCanvas_,mapTouch,LV_EVENT_RELEASED,this);
     if(!maps::available()) {
-        auto *missing=label(body_,"O mapa não está neste T-Deck.\nConecte ao computador para gravar o mapa e os emojis.",16,60,288); lv_obj_set_style_text_color(missing,lv_color_hex(style::boardInk),0);
+        auto *missing=label(body_,"O mapa não está neste T-Deck.\nEle chega pelo celular, com a atualização, ou pelo cabo.",16,60,288); lv_obj_set_style_text_color(missing,lv_color_hex(style::boardInk),0);
         lv_obj_set_style_text_align(missing,LV_TEXT_ALIGN_CENTER,0);
     }
     mapPanel_=lv_obj_create(body_); lv_obj_set_pos(mapPanel_,0,135); lv_obj_set_size(mapPanel_,320,105);

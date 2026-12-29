@@ -38,6 +38,13 @@ static void updateTests() {
     system.state.timerRunning=false; pump(); require(view.takeRestart(),"restarts when idle");
     // A failure nobody asked about stays quiet.
     updater=pda::Updater(); updater.begin(slot,"v0.3.0"); phone.receive("{\"t\":\"ota\",\"n\":100000}"); blocks(0,2000); phone.receive("{\"t\":\"ota\",\"abort\":1}"); pump(); require(updater.state()==State::Idle&&!lv_obj_get_child_cnt(top),"silent failure");
+    // A map: the same window with its own words, and the screen of the installation.
+    updater=pda::Updater(); updater.begin(slot,"v0.3.0"); updater.setMap(slot,1); phone.receive("{\"t\":\"ota\",\"n\":9000,\"kind\":\"map\"}");
+    { std::string f("\1\0\0\0\0PDAA\1\0\0\0\x28\x23\0\0",17); f.resize(5+4000,'m'); phone.receive(f); phoneOutput(phone); launch("ajustes"); ask(); require(chatTextPresent(top,"Atualizar o mapa")&&chatTextPresent(top,"44%"),"map progress"); phoneShot("map-progress.ppm");
+      f=std::string("\1\xa0\x0f\0\0",5)+std::string(4000,'m'); phone.receive(f); f=std::string("\1\x40\x1f\0\0",5)+std::string(1000,'m'); phone.receive(f); phone.receive("{\"t\":\"ota\",\"end\":1}"); pump(); }
+    require(chatTextPresent(top,"Mapa novo pronto")&&findButton(top,"Reiniciar"),"map ready"); phoneShot("map-ready.ppm"); lv_event_send(findButton(top,"Depois"),LV_EVENT_CLICKED,nullptr); pump();
+    pda::Shell::showMapInstall(0); pda::Shell::showMapInstall(43); require(chatTextPresent(top,"Instalando o mapa novo"),"map installation"); save("map-install.ppm"); pda::Shell::showMapInstall(100); require(!lv_obj_get_child_cnt(top),"installation over");
+    updater=pda::Updater(); updater.begin(slot,"v0.3.0"); home(); pump();
     // Without the map file.
     pda::Assets none; pda::maps::load(none); launch("mapa"); pump(); phoneShot("map-missing.ppm"); require(chatTextPresent(lv_scr_act(),"não está neste T-Deck"),"missing map explained"); home(); pump();
     lv_obj_clean(lv_scr_act()); lv_obj_clean(top);

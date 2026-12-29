@@ -13,7 +13,7 @@ struct Slot : UpdateTarget {
     bool finish() override { check(open); open = false; return selected = good && data.size() == size; }
     void cancel() override { check(open); open = false; ++cancelled; }
 };
-static Slot slot; static Updater updater; static Companion phone; static System sys;
+static Slot slot, mapSlot; static Updater updater; static Companion phone; static System sys;
 static std::string answer() { std::string m, last; while (phone.next(m)) if (m.find("\"ota\"") != std::string::npos || m.find("\"ver\"") != std::string::npos) last = m; return last; }
 static std::string tell(const std::string &m) { phone.receive(m); return answer(); }
 static std::string block(size_t at, const std::string &bytes) {
@@ -64,6 +64,19 @@ int main() {
     phone.tick(1000); start(image.size()); phone.tick(30999); check(updater.state() == State::Receiving); phone.tick(31000); check(has(answer(), "timeout") && !slot.open);
     // A new start in the middle replaces the old one.
     start(image.size()); sendAll(image, 0, 3072); check(has(start(image.size()), "\"ack\":0")); sendAll(image); check(has(tell("{\"t\":\"ota\",\"end\":1}"), "ok") && slot.data == image);
+    // A map: its own place, its own checks, and the system copy is not touched.
+    check(has(tell("{\"t\":\"ota\",\"n\":9000,\"kind\":\"map\"}"), "\"err\":\"kind\"") && !slot.open);
+    updater.clear(); updater.setMap(mapSlot, 0x12ab); phone.disconnected(); phone.connected(31000, 50); check(has(answer(), "\"map\":\"000012ab\"")); slot.selected = false;
+    std::string file(9000, 'm'); file.replace(0, 12, std::string("PDAA\1\0\0\0\x28\x23\0\0", 12));
+    auto startMap = [&] { return tell("{\"t\":\"ota\",\"n\":9000,\"kind\":\"map\"}"); };
+    check(has(tell("{\"t\":\"ota\",\"n\":9000,\"kind\":\"song\"}"), "\"err\":\"kind\""));
+    check(has(startMap(), "\"ack\":0") && updater.isMap()); sendAll(file); check(updater.incoming() == "Mapa novo" && has(tell("{\"t\":\"ota\",\"end\":1}"), "ok"));
+    check(updater.state() == State::Ready && mapSlot.selected && mapSlot.data == file && !slot.selected && !slot.open);
+    phone.disconnected(); phone.connected(31000, 50); check(has(answer(), "\"next\":\"Mapa novo\""));
+    startMap(); check(has(block(0, image.substr(0, 1536)), "\"err\":\"image\"") && !mapSlot.open);
+    { auto other = file; other[4] = 2; startMap(); check(has(block(0, other.substr(0, 1536)), "\"err\":\"format\"")); }
+    start(image.size()); check(has(block(0, file.substr(0, 1536)), "\"err\":\"image\"") && !updater.isMap() && !slot.open);
+    startMap(); sendAll(file, 0, 3072); check(has(start(image.size()), "\"ack\":0") && !mapSlot.open && slot.open); phone.receive("{\"t\":\"ota\",\"abort\":1}");
     // Asked on the device.
     phone.disconnected(); updater = Updater(); updater.begin(slot, "v1.3.0", "v1.4.0"); phone.connected(31000, 50); check(has(answer(), "\"bad\":\"v1.4.0\""));
     for (const char *code : {"latest", "rolled", "offline", "failed", "cable"}) {

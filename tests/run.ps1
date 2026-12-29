@@ -27,6 +27,10 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar testes dos dados separados.' }
     & ./build/assets_test.exe
     if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes dos dados separados.' }
+    & g++ -O2 -std=c++11 -Wall -Wextra -Werror -I include tests/map_update_test.cpp src/core/map_update.cpp src/core/assets.cpp -o build/map_update_test.exe
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar testes do mapa pelo celular.' }
+    & ./build/map_update_test.exe
+    if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes do mapa pelo celular.' }
     & g++ -std=c++11 -Wall -Wextra -Werror -I include tests/map_test.cpp src/core/map.cpp src/core/map_addresses.cpp src/core/assets.cpp -o build/map_test.exe
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar testes do mapa.' }
     & ./build/map_test.exe
@@ -78,7 +82,7 @@ try {
     & ./build/update_test.exe
     if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes da atualização.' }
     # O PDA simulado usado pelos testes do aplicativo do celular (TDeckLinkTest).
-    & g++ -O2 -static -std=c++11 -Wall -Wextra -Werror -I include tests/companion_host.cpp src/core/json.cpp src/core/secure_link.cpp src/core/sync.cpp src/core/companion.cpp src/core/weather.cpp src/core/update.cpp src/core/messages.cpp src/core/model.cpp src/core/datetime.cpp src/core/storage.cpp src/core/system.cpp src/core/games.cpp src/core/more_games.cpp -lbcrypt -o build/companion_host.exe
+    & g++ -O2 -static -std=c++11 -Wall -Wextra -Werror -I include tests/companion_host.cpp src/core/json.cpp src/core/secure_link.cpp src/core/sync.cpp src/core/companion.cpp src/core/weather.cpp src/core/update.cpp src/core/map_update.cpp src/core/assets.cpp src/core/messages.cpp src/core/model.cpp src/core/datetime.cpp src/core/storage.cpp src/core/system.cpp src/core/games.cpp src/core/more_games.cpp -lbcrypt -o build/companion_host.exe
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o PDA simulado.' }
 } finally {
     Pop-Location

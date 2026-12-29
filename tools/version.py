@@ -1,7 +1,7 @@
 """The version inside a firmware image, and the manifest of a release (docs/OTA.md).
 
 python tools/version.py show FIRMWARE.bin
-python tools/version.py manifest FIRMWARE.bin OUT.json [--expect-version vX.Y.Z]
+python tools/version.py manifest FIRMWARE.bin OUT.json [--expect-version vX.Y.Z] [--map assets.bin]
 
 The prebuilt Arduino libraries fill esp_app_desc_t with their own version, so
 the build writes ours over it (tools/pio_version.py) and repeats the checksum
@@ -17,6 +17,7 @@ import re
 import struct
 import subprocess
 import sys
+import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 DESCRIPTION = 32
@@ -103,16 +104,31 @@ def manifest(image, expect=None):
     return dict(result, size=len(image), sha256=hashlib.sha256(image).hexdigest(), asset='pda-os-firmware.bin')
 
 
+def map_manifest(data):
+    """What the app needs to know about the map of a release. id: Assets::id()."""
+    if len(data) < 24 or data[:4] != b'PDAA':
+        raise ValueError('not an assets file')
+    form, size, body, parts, head = struct.unpack_from('<IIIII', data, 4)
+    start = 24 + 16 * parts
+    if form != assets_format() or size != len(data) or zlib.crc32(data[start:]) != body or zlib.crc32(data[:20] + data[24:start]) != head:
+        raise ValueError('damaged assets file, or of another format')
+    return {'id': f'{head:08x}', 'size': size, 'sha256': hashlib.sha256(data).hexdigest(), 'asset': 'pda-os-map.bin'}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=['show', 'manifest'])
     parser.add_argument('firmware', type=Path)
     parser.add_argument('out', type=Path, nargs='?')
     parser.add_argument('--expect-version')
+    parser.add_argument('--map', type=Path)
     args = parser.parse_args()
     image = args.firmware.read_bytes()
     try:
-        result = json.dumps(describe(image) if args.action == 'show' else manifest(image, args.expect_version), indent=2)
+        result = describe(image) if args.action == 'show' else manifest(image, args.expect_version)
+        if args.map:
+            result['map'] = map_manifest(args.map.read_bytes())
+        result = json.dumps(result, indent=2)
     except ValueError as error:
         sys.exit(str(error))
     if args.out:

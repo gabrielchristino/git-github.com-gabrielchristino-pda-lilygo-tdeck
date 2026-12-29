@@ -39,6 +39,7 @@ jobs:
           python tools/assets/build_assets.py
           F="-std=c++11 -Wall -Wextra -Werror -I include"
           g++ $F tests/assets_test.cpp src/core/assets.cpp -o build/assets_test && build/assets_test
+          g++ -O2 $F tests/map_update_test.cpp src/core/map_update.cpp src/core/assets.cpp -o build/map_update_test && build/map_update_test
           g++ $F tests/update_test.cpp src/core/{json,secure_link,sync,companion,weather,update,messages,model,datetime,storage,system,games,more_games}.cpp -o build/update_test && build/update_test
 
       - name: Build
@@ -51,9 +52,10 @@ jobs:
         run: |
           mkdir dist
           cp .pio/build/tdeck/firmware.bin dist/pda-os-firmware.bin
+          cp build/assets.bin dist/pda-os-map.bin
           expect=""
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then expect="--expect-version ${GITHUB_REF_NAME}"; fi
-          python tools/version.py manifest dist/pda-os-firmware.bin dist/pda-os-firmware.json $expect
+          python tools/version.py manifest dist/pda-os-firmware.bin dist/pda-os-firmware.json --map dist/pda-os-map.bin $expect
 
       - uses: actions/upload-artifact@v4
         with:
@@ -67,4 +69,5 @@ jobs:
           files: |
             dist/pda-os-firmware.bin
             dist/pda-os-firmware.json
+            dist/pda-os-map.bin
           generate_release_notes: true

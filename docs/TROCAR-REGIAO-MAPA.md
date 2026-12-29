@@ -1,6 +1,6 @@
 # Usar o mapa de outra região
 
-O mapa vai para o arquivo `assets.bin`, gravado pelo cabo em partição própria. Hoje, trocar a região
+O mapa vai para o arquivo `assets.bin`, gravado em partição própria, pelo cabo ou [pelo celular](OTA.md) em uma versão publicada. Hoje, trocar a região
 é um procedimento de desenvolvimento: escolher um recorte, gerar os vetores no
 computador, ajustar a projeção e recompilar. Não há importação de mapas pelo
 menu, USB ou cartão SD. O download exige internet no computador; depois de
@@ -173,7 +173,7 @@ de partições do PDA-OS:
 ```
 
 Troque `COM4` pela porta real. Esse script grava o sistema e o
-`assets.bin` mudado; mapa novo não chega pelo celular. Não é um instalador inicial. No mapa, pressione **C**
+`assets.bin` mudado. O mapa também chega pelo celular quando faz parte de uma versão publicada. Não é um instalador inicial. No mapa, pressione **C**
 após a atualização para substituir a vista antiga salva pela nova vista inicial.
 Confira o acompanhamento com GPS real quando houver sinal dentro da região.
 

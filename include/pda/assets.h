@@ -5,7 +5,7 @@
 namespace pda {
 // The map lives in its own partition, apart from the two copies of the
 // firmware (docs/OTA.md). Change this number when a firmware can no longer
-// read the older file: such an update needs the cable.
+// read the older file.
 // tools/assets/build_assets.py and tools/version.py read it from here.
 constexpr uint32_t assetsFormat = 1;
 
@@ -24,7 +24,12 @@ public:
         return count ? reinterpret_cast<const T *>(data) : nullptr;
     }
     size_t size() const { return size_; }
+    // Tells one file from another: the header has the CRC of the rest. 0 without a file.
+    uint32_t id() const { return data_ ? word(20) : 0; }
+    uint32_t bodyCrc() const { return data_ ? word(12) : 0; }
+    size_t bodyStart() const { return 24 + 16 * size_t(parts_); }
 private:
+    uint32_t word(size_t at) const { return data_[at] | uint32_t(data_[at + 1]) << 8 | uint32_t(data_[at + 2]) << 16 | uint32_t(data_[at + 3]) << 24; }
     const uint8_t *data_ = nullptr;
     size_t size_ = 0; unsigned parts_ = 0;
 };

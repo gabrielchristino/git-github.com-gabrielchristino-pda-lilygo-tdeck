@@ -2,7 +2,10 @@
 #include "pda/assets.h"
 #include "pda/update.h"
 namespace pda { namespace hal {
-// Map and emoji, mapped from their partition. False without a usable file.
+// Puts in place the map that came from the phone before the last restart. Before
+// assetsBegin(); progress is called only when there is one.
+void mapInstall(void (*progress)(int percent));
+// The map, read straight from its partition. False without a usable file.
 bool assetsBegin();
 const Assets &assets();
 // First thing in setup: a new version that does not get to updateConfirm()

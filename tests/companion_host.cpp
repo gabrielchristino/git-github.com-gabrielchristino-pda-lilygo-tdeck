@@ -6,9 +6,12 @@
 //   clock UTC | code CODE | reset (new connection) | restart (power cycle)
 //   dump        the records, one JSON per line
 //   update      state, size and CRC of the received system version
+//   map SIZE    installs the received map: state, is a map, id, installed, CRC
 #include "pda/companion.h"
 #include "host_crypto.h"
 #include "pda/crc32.h"
+#include "pda/map_update.h"
+#include "fake_flash.h"
 #include <cstdio>
 #include <cstdlib>
 #include <iostream>
@@ -43,11 +46,11 @@ public:
     void cancel() override { data.clear(); }
 };
 struct Device {
-    Slot slot; Updater updater;
+    Slot slot; Updater updater; FakeFlash assets{0x680000}, spare{0x300000}; MapUpdate map{assets, spare};
     Memory memory; Clock clock; std::unique_ptr<System> sys; std::unique_ptr<Companion> phone;
     HostCrypto crypto; SecureLink link; uint32_t now = 0; bool authenticated = false;
     Device() { boot(); }
-    void boot() { sys.reset(new System); phone.reset(new Companion); now = 0; sys->begin(&memory, &clock, 0); phone->begin(*sys); updater = Updater(); updater.begin(slot, "v0.3.0"); phone->setUpdater(updater); link.reset(); authenticated = false; }
+    void boot() { sys.reset(new System); phone.reset(new Companion); now = 0; sys->begin(&memory, &clock, 0); phone->begin(*sys); updater = Updater(); updater.begin(slot, "v0.3.0"); updater.setMap(map, 0); phone->setUpdater(updater); link.reset(); authenticated = false; }
     void send(const std::string &text) { std::cout << "> " << text << "\n"; }
     void flush() { std::string m; while (phone->next(m)) send(link.seal(m)); }
     void line(const std::string &text) {
@@ -106,6 +109,7 @@ int main() {
         else if (name == "restart") d.boot();
         else if (name == "dump") d.dump();
         else if (name == "update") std::cout << int(d.updater.state()) << " " << d.updater.incoming() << " " << d.slot.selected << " " << d.slot.data.size() << " " << crc32(d.slot.data.data(), d.slot.data.size()) << "\n";
+        else if (name == "map") std::cout << int(d.updater.state()) << " " << d.updater.isMap() << " " << d.map.id() << " " << d.map.install(size_t(atol(rest.c_str())), d.map.id(), nullptr) << " " << crc32(d.assets.data.data(), size_t(atol(rest.c_str()))) << "\n";
         std::cout << "." << std::endl;
     }
 }

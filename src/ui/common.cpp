@@ -5,7 +5,26 @@
 #include <stdio.h>
 #include <string.h>
 
-namespace pda { namespace ui {
+namespace pda { namespace style {
+uint32_t paper, surface, ink, muted, card, field, line;
+bool dark = true;
+namespace {
+Theme current = Theme::Auto;
+const bool started = applyTheme(false);
+}
+Theme theme() { return current; }
+void setTheme(Theme theme) { current = theme; }
+const char *themeName() { return current == Theme::Dark ? "Escuro" : current == Theme::Light ? "Claro" : "Automático: escuro à noite"; }
+bool applyTheme(bool night) {
+    const bool wanted = current == Theme::Dark || (current == Theme::Auto && night);
+    if (wanted == dark && surface) return false;
+    dark = wanted;
+    paper = dark ? 0x10151F : 0xF1F4FA; surface = field = dark ? 0x1D2535 : 0xFFFFFF; ink = dark ? 0xEEF2FA : 0x1A2233;
+    muted = dark ? 0xA3B0C7 : 0x5A667C; card = dark ? 0x2A3449 : 0xE3E9F4; line = dark ? 0x3A475F : 0xD3DAE8;
+    return true;
+}
+uint32_t blend(uint32_t color, uint32_t other, int percent) { return ui::mix(color, other, percent); }
+} namespace ui {
 void direction(const InputEvent &event, int &dx, int &dy) {
     const bool horizontal = std::abs(int(event.x)) > std::abs(int(event.y));
     dx = horizontal ? (event.x > 0 ? 1 : -1) : 0;
@@ -68,9 +87,55 @@ uint32_t avatarColor(uint32_t id) {
     static const uint32_t colors[] = {0x2F6FED, 0xBF3380, 0x0B7A70, 0xBA4A08, 0x7E3FC0, 0x1A7A4B, 0xC9303C, 0x07728F};
     return colors[id % 8];
 }
+uint32_t nameColor(const std::string &name) {
+    static const struct { const char *name; uint32_t color; } known[] = {{"WhatsApp", 0x128C4A}, {"Telegram", 0x1F7FB8}, {"Gmail", 0xC5372C}, {"Instagram", 0xB8307F},
+        {"Mensagens", 0x2F6FED}, {"Messenger", 0x6A4DE0}, {"Facebook", 0x2B62C4}, {"YouTube", 0xC4242B}, {"Outlook", 0x0B62A8}, {"Discord", 0x5560D8}, {"Nubank", 0x7A1FA2}};
+    uint32_t hash = 5381;
+    for (const auto &x : known) if (name.find(x.name) != std::string::npos) return x.color;
+    for (const char c : name) hash = hash * 33 + uint8_t(c);
+    return avatarColor(hash);
+}
+std::string initial(const std::string &name) {
+    if (name.empty()) return "?";
+    size_t bytes = 1; while (bytes < name.size() && (uint8_t(name[bytes]) & 0xC0) == 0x80) ++bytes;
+    std::string out = name.substr(0, bytes); if (out[0] >= 'a' && out[0] <= 'z') out[0] = char(out[0] - 32);
+    return out;
+}
+std::string timeLeft(int64_t seconds) {
+    const int64_t minutes = (seconds + 59) / 60; auto say = [](int64_t n, const char *one, const char *many) { return (n == 1 ? "falta 1 " : "faltam " + std::to_string((long long)n) + " ") + (n == 1 ? one : many); };
+    if (minutes < 60) return say(std::max<int64_t>(1, minutes), "min", "min");
+    if (minutes < 48 * 60) return say(minutes / 60, "h", "h") + (minutes < 6 * 60 && minutes % 60 ? " " + std::to_string(int(minutes % 60)) + " min" : "");
+    return say(minutes / (24 * 60), "dia", "dias");
+}
+uint32_t mix(uint32_t color, uint32_t other, int percent) {
+    uint32_t out = 0;
+    for (int shift = 0; shift < 24; shift += 8) out |= uint32_t((int(color >> shift & 255) * (100 - percent) + int(other >> shift & 255) * percent) / 100) << shift;
+    return out;
+}
+void paintHero(lv_obj_t *object, uint32_t color) {
+    lv_obj_set_style_radius(object, 12, 0); lv_obj_set_style_bg_opa(object, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(object, lv_color_hex(mix(color, 0x101830, 38)), 0); lv_obj_set_style_bg_grad_color(object, lv_color_hex(color), 0);
+    lv_obj_set_style_bg_grad_dir(object, LV_GRAD_DIR_VER, 0); lv_obj_set_style_text_color(object, lv_color_white(), 0);
+}
+lv_obj_t *hero(lv_obj_t *parent, int x, int y, int width, int height, uint32_t color) {
+    auto *object = lv_obj_create(parent); lv_obj_remove_style_all(object); lv_obj_set_pos(object, x, y); lv_obj_set_size(object, width, height);
+    paintHero(object, color); lv_obj_clear_flag(object, LV_OBJ_FLAG_SCROLLABLE); lv_obj_clear_flag(object, LV_OBJ_FLAG_CLICKABLE); return object;
+}
+lv_obj_t *badge(lv_obj_t *parent, const std::string &text, uint32_t color, int x, int y, int size) {
+    auto *mark = lv_label_create(parent); lv_obj_set_pos(mark, x, y); lv_obj_set_size(mark, size, size);
+    lv_obj_set_style_radius(mark, LV_RADIUS_CIRCLE, 0); lv_obj_set_style_bg_opa(mark, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(mark, lv_color_hex(color), 0); lv_obj_set_style_text_color(mark, lv_color_white(), 0);
+    const lv_font_t *font = size > 36 ? &pda_font_title : &pda_font_bold;
+    lv_obj_set_style_text_font(mark, font, 0); lv_obj_set_style_text_align(mark, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_pad_top(mark, (size - font->line_height) / 2, 0); lv_label_set_text(mark, text.c_str()); return mark;
+}
+lv_obj_t *line(lv_obj_t *parent, const std::string &text, const lv_font_t *font, int x, int y, int width, uint32_t color) {
+    auto *label = lv_label_create(parent); lv_obj_set_pos(label, x, y); lv_obj_set_size(label, width, font->line_height); lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_text_font(label, font, 0); lv_obj_set_style_text_color(label, lv_color_hex(color), 0); lv_label_set_text(label, text.c_str()); return label;
+}
 lv_obj_t *messageField(lv_obj_t *parent, int x, int y, int width, uint32_t limit, const char *placeholder) {
     auto *area = lv_textarea_create(parent); lv_obj_set_pos(area, x, y); lv_obj_set_size(area, width, 32); lv_obj_set_style_radius(area, 16, 0);
-    lv_textarea_set_one_line(area, true); lv_textarea_set_max_length(area, limit); lv_textarea_set_placeholder_text(area, placeholder);
+    lv_textarea_set_one_line(area, true); lv_textarea_set_max_length(area, limit); lv_textarea_set_placeholder_text(area, placeholder); lv_obj_set_style_text_color(area, lv_color_hex(style::muted), LV_PART_TEXTAREA_PLACEHOLDER);
     lv_obj_set_style_pad_hor(area, 12, 0); lv_obj_set_style_pad_ver(area, 5, 0); lv_obj_set_style_text_font(area, &pda_font, 0);
     for (lv_style_selector_t state : {lv_style_selector_t(0), lv_style_selector_t(LV_STATE_FOCUSED), lv_style_selector_t(LV_STATE_EDITED)}) {
         lv_obj_set_style_bg_color(area, lv_color_hex(style::surface), state); lv_obj_set_style_text_color(area, lv_color_hex(style::ink), state);

@@ -35,6 +35,9 @@ public:
     void setEmojiRecent(const std::string &hex);
     std::string emojiRecent() const;
     bool takeEmojiChanged() { const bool changed = emojiChanged_; emojiChanged_ = false; return changed; }
+    // Theme and favorite apps, as a short text kept by the caller.
+    void setLook(const std::string &text); std::string look() const;
+    bool takeLookChanged() { const bool changed = lookChanged_; lookChanged_ = false; return changed; }
     bool atHome() const { return !current_; }
     void home() { pendingHome_ = true; }
 #ifdef PDA_CHAT
@@ -48,7 +51,7 @@ public:
 #endif
 private:
     struct HomeItem {
-        enum Kind { App, Info, Note, Contact, Event, Calculate, NewNote, Ask };
+        enum Kind { App, Info, Note, Contact, Event, Calculate, NewNote, Ask, Talk, AllApps };
         Kind kind; const AppInfo *app; uint32_t id; lv_obj_t *object;
     };
 #ifdef PDA_CHAT
@@ -81,7 +84,7 @@ private:
     static void chatClicked(lv_event_t *event);
 #endif
     // Phone app, notification banner and incoming call: ui/phone.cpp.
-    enum class PhoneAct { None, Tab, Open, Back, Dismiss, DismissAll, Reply, Send, Enable, Disable, NewCode, Music, Find, Sync, Sound, HangUp, Banner, Call, Emoji, SmsNew, SmsTo, SmsSend };
+    enum class PhoneAct { None, Tab, Open, Back, Dismiss, DismissAll, Reply, Send, Enable, Disable, NewCode, Music, Find, Sync, Sound, HangUp, Banner, Call, Emoji, SmsNew, SmsTo, SmsSend, OpenPhone };
     Companion *companion_ = nullptr;
     PhoneControl phone_;
     PhoneAct phoneAct_ = PhoneAct::None;
@@ -95,7 +98,8 @@ private:
     PhoneState phoneState() const { return phone_.state ? phone_.state() : PhoneState::Off; }
     bool phoneOpen() const { return current_ && current_->id == AppId::Phone; }
     lv_obj_t *phoneButton(const std::string &text, int x, int y, int width, PhoneAct act, int argument = 0, int height = 30);
-    lv_obj_t *phoneRow(const std::string &title, const std::string &detail, int y, PhoneAct act, int argument, const std::string &side = "");
+    lv_obj_t *phoneRow(const std::string &title, const std::string &detail, int y, PhoneAct act, int argument, const std::string &side = "", const std::string &badge = "", uint32_t color = 0);
+    std::vector<const PhoneNotice *> phoneGroup(const PhoneNotice &notice) const; // Same app and title, the newest first.
     lv_obj_t *phoneText(const std::string &text, const lv_font_t *font, int x, int y, int width, uint32_t color);
     void enterPhone(); void leavePhone(); void buildPhone(); void buildPhoneNotice(const PhoneNotice &notice);
     void handlePhone(const InputEvent &event); void tickPhone(); void phoneExecute(PhoneAct act, int argument);
@@ -104,8 +108,14 @@ private:
     void tickCall(); void selectCall(int choice); void handleCall(const InputEvent &event);
     static void phoneClicked(lv_event_t *event);
     void moveItems(const InputEvent &event); std::string phoneMoment(int64_t at) const;
-    // SMS app: ui/sms.cpp. It shares the phone app's buttons and rows.
-    enum class SmsView : uint8_t { List, Pick, Thread };
+    // Messages app: ui/sms.cpp. One list with the SMS conversations and the phone's
+    // notices. It shares the phone app's buttons and rows.
+    struct Talk { std::string key, name, text, app; int64_t at; bool unread; unsigned count; uint32_t color; }; // Key: a number, or '@' and the notice.
+    std::vector<Talk> talks() const; // Newest first.
+    std::string smsOf(const PhoneNotice &notice) const; // The number, when the notice repeats an SMS of the box.
+    void openTalk(const std::string &key); void openPhoneApp(); void rebuildPhone() { if (smsOpen()) buildSms(); else buildPhone(); }
+    bool handleNotice(const InputEvent &event);
+    enum class SmsView : uint8_t { List, Pick, Thread, Notice };
     SmsView smsView_ = SmsView::List, smsShown_ = SmsView::List;
     std::string smsNumber_, smsSearch_;
     std::vector<std::string> smsRows_; // The number behind each row.
@@ -115,6 +125,12 @@ private:
     void enterSms(); void leaveSms(); void keepSmsDraft(); bool smsBack(); void openSmsThread(const std::string &number);
     void buildSms(); void buildSmsThread(); void renderSmsLog(); void sendSmsDraft();
     void smsExecute(PhoneAct act, int argument); void handleSms(const InputEvent &event); void tickSms();
+    // Weather app: ui/weather.cpp.
+    lv_obj_t *weatherHours_ = nullptr, *homeWeather_ = nullptr, *homeSky_ = nullptr;
+    uint32_t weatherKey_ = 0;
+    bool weatherOpen() const { return current_ && current_->id == AppId::Weather; }
+    uint32_t weatherMoment() const;
+    void enterWeather(); void leaveWeather(); void buildWeather(); void handleWeather(const InputEvent &event); void tickWeather();
     // System update: ui/update.cpp.
     enum class UpdateAct : uint8_t { None, Close, Restart };
     Updater *updater_ = nullptr;
@@ -185,12 +201,18 @@ private:
     size_t homeSelected_ = 0;
     int pendingItem_ = -1;
     std::string search_;
-    lv_obj_t *homeClock_ = nullptr, *homeTitle_ = nullptr, *homeWhen_ = nullptr, *homeBadge_ = nullptr;
+    lv_obj_t *homeClock_ = nullptr, *homeTitle_ = nullptr, *homeWhen_ = nullptr, *homeBadge_ = nullptr, *homeSkyText_ = nullptr;
+    lv_obj_t *homeFace_ = nullptr, *homeName_ = nullptr, *homeText_ = nullptr, *homeTime_ = nullptr;
+    std::string homeTalk_; uint32_t homeRevision_ = 0; int homeMinute_ = -1;
+    bool homeApps_ = false, homeHeld_ = false; int pendingFavorite_ = -1;
+    std::vector<AppId> favorites_;
+    void buildApps(); void toggleFavorite(size_t index); void refreshTalk(); lv_obj_t *homeTile(const AppInfo &app, int x, int y, int height); void clearHome();
     AppId homeTarget_ = AppId::Agenda;
     uint32_t homeTargetId_ = 0;
     const AppInfo *current_ = nullptr;
     bool pendingBack_ = false;
     bool pendingHome_ = false;
+    bool lookChanged_ = false, lookLoaded_ = false; void applyTheme();
     bool immersive_ = false;
     bool touchReady_ = false;
     bool keyNavigation_ = false;

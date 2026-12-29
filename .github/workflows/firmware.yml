@@ -39,7 +39,7 @@ jobs:
           python tools/assets/build_assets.py
           F="-std=c++11 -Wall -Wextra -Werror -I include"
           g++ $F tests/assets_test.cpp src/core/assets.cpp -o build/assets_test && build/assets_test
-          g++ $F tests/update_test.cpp src/core/{json,secure_link,sync,companion,update,messages,model,datetime,storage,system,games,more_games}.cpp -o build/update_test && build/update_test
+          g++ $F tests/update_test.cpp src/core/{json,secure_link,sync,companion,weather,update,messages,model,datetime,storage,system,games,more_games}.cpp -o build/update_test && build/update_test
 
       - name: Build
         run: |

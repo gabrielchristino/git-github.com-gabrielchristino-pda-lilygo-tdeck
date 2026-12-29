@@ -135,7 +135,7 @@ void Workspace::mapScreen() {
     lv_obj_add_event_cb(mapCanvas_,mapTouch,LV_EVENT_PRESSING,this);
     lv_obj_add_event_cb(mapCanvas_,mapTouch,LV_EVENT_RELEASED,this);
     if(!maps::available()) {
-        auto *missing=label(body_,"O mapa não está neste T-Deck.\nConecte ao computador para gravar o mapa e os emojis.",16,60,288);
+        auto *missing=label(body_,"O mapa não está neste T-Deck.\nConecte ao computador para gravar o mapa e os emojis.",16,60,288); lv_obj_set_style_text_color(missing,lv_color_hex(style::boardInk),0);
         lv_obj_set_style_text_align(missing,LV_TEXT_ALIGN_CENTER,0);
     }
     mapPanel_=lv_obj_create(body_); lv_obj_set_pos(mapPanel_,0,135); lv_obj_set_size(mapPanel_,320,105);
@@ -143,19 +143,19 @@ void Workspace::mapScreen() {
     lv_obj_set_style_bg_color(mapPanel_,lv_color_hex(style::paper),0);
     lv_obj_set_style_bg_opa(mapPanel_,LV_OPA_COVER,0); lv_obj_set_style_border_width(mapPanel_,0,0);
     lv_obj_clear_flag(mapPanel_,LV_OBJ_FLAG_SCROLLABLE);
-    button(mapPanel_,"+ Zoom",0,0,74,Command::MapZoomIn);
-    button(mapPanel_,"- Zoom",79,0,74,Command::MapZoomOut);
-    button(mapPanel_,"GPS",158,0,74,Command::MapGps);
-    button(mapPanel_,"Centro",237,0,74,Command::MapReset);
-    mapNamesButton_=button(mapPanel_,"Nomes",0,33,74,Command::MapLabels);
+    // The most used first and larger; the other ones below.
+    style::primary(button(mapPanel_,"Buscar rua",0,0,152,Command::MapSearch,0,30));
+    button(mapPanel_,"+ Zoom",159,0,73,Command::MapZoomIn,0,30);
+    button(mapPanel_,"- Zoom",238,0,73,Command::MapZoomOut,0,30);
+    button(mapPanel_,"GPS",0,34,73,Command::MapGps,0,30);
+    button(mapPanel_,"Centro",79,34,73,Command::MapReset,0,30);
+    mapNamesButton_=button(mapPanel_,"Nomes",159,34,73,Command::MapLabels,0,30);
     lv_obj_set_style_bg_color(mapNamesButton_,lv_color_hex(style::accent()),LV_STATE_CHECKED);
     lv_obj_set_style_text_color(mapNamesButton_,lv_color_white(),LV_STATE_CHECKED);
     if(mapLabels_) lv_obj_add_state(mapNamesButton_,LV_STATE_CHECKED);
-    button(mapPanel_,"Ajuda",79,33,74,Command::MapHelp);
-    button(mapPanel_,"Início",158,33,74,Command::MapHome);
-    button(mapPanel_,"Fechar",237,33,74,Command::MapMenu);
-    button(mapPanel_,"Buscar",0,66,74,Command::MapSearch);
-    label(mapPanel_,"B: rua ou rua, número",85,70,220);
+    button(mapPanel_,"Ajuda",238,34,73,Command::MapHelp,0,30);
+    auto *keys=label(mapPanel_,"B: rua ou rua, número  •  I/O: zoom",4,71,190); lv_obj_set_style_text_font(keys,&pda_font_small,0); lv_obj_set_style_text_color(keys,lv_color_hex(style::muted),0);
+    button(mapPanel_,"Início",238,68,73,Command::MapHome,0,28);
     mapMenuButton_=button(body_,"Menu",264,1,54,Command::MapMenu,0,23);
     mapControls(mapControlsVisible_);
     mapGpsRevision_=maps::gps().revision;
@@ -240,7 +240,7 @@ void Workspace::mapSearchScreen() {
     label(body_,"Buscar rua / número",6,3,308);
     mapQueryLabel_=label(body_,mapQuery_.empty()?"> Digite parte do nome":"> "+mapQuery_,6,28,308);
     lv_label_set_long_mode(mapQueryLabel_,LV_LABEL_LONG_DOT);
-    lv_obj_set_style_bg_color(mapQueryLabel_,lv_color_hex(0xFFFFFF),0);
+    lv_obj_set_style_bg_color(mapQueryLabel_,lv_color_hex(style::surface),0);
     lv_obj_set_style_bg_opa(mapQueryLabel_,LV_OPA_COVER,0);
     label(body_,"Offline | número = posição aproximada",6,52,308);
     if(mapNumberSearch_ && !mapAddressResults_.empty()) {

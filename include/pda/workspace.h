@@ -27,10 +27,14 @@ public:
     void insertText(const std::string &text) { insert(text); markSession(); }
     bool takeEmojiRequest() { const bool requested = emojiRequested_; emojiRequested_ = false; return requested; }
     bool takeDiagnosticRequest() { const bool requested = diagnosticRequested_; diagnosticRequested_ = false; return requested; }
+    bool takeThemeRequest() { const bool requested = themeRequested_; themeRequested_ = false; return requested; }
+    void redraw() { render(); }
     bool takeUpdateRequest() { const bool requested = updateRequested_; updateRequested_ = false; return requested; }
+    // A contact whose number goes to the SMS app; empty when none.
+    std::string takeSmsRequest() { std::string number; number.swap(smsRequest_); return number; }
     void setVersion(const std::string &version) { version_ = version; }
 private:
-    std::string version_; bool updateRequested_ = false;
+    std::string version_; bool updateRequested_ = false, themeRequested_ = false;
     enum class Command {
         None, NewItem, OpenItem, BackList, SaveForm, DeleteItem, ConfirmYes, Cancel,
         Field, Symbols, Symbol, CalPrevious, CalNext, CalToday, CalDay, SetClock,
@@ -40,9 +44,10 @@ private:
         GameSelect, GameMenu, GameNew, GameHelp, GameHelpTab, GameWarehouseLevel, GameSpecial, GameCell,
         MapZoomIn, MapZoomOut, MapGps, MapReset, MapMenu, MapLabels, MapHelp, MapHome,
         MapSearch, MapFind, MapResult, MapSearchBack, MapAddressResult,
-        Alarms, AlarmDay, AlarmOn, Emoji, Diagnostic, Update
+        Alarms, AlarmDay, AlarmOn, Emoji, Diagnostic, Update,
+        More, EditItem, DeleteCard, SmsItem, ClockTab, TimerPreset, CalcUse, CalcClear, Theme
     };
-    enum class Modal { None, Message, ConfirmDelete, ConfirmClear, ConfirmInitialize, Symbols, Notification, ConfirmGameReset, ConfirmWarehouseLevel };
+    enum class Modal { None, Message, ConfirmDelete, ConfirmClear, ConfirmInitialize, Symbols, Notification, ConfirmGameReset, ConfirmWarehouseLevel, Menu, Card };
     enum class Form { None, Note, Contact, Event, Cell, Rename, Clock, Timer, Settings, Calculator, Alarm };
     static void clicked(lv_event_t *event);
     static void changed(lv_event_t *event);
@@ -57,9 +62,12 @@ private:
     lv_obj_t *label(lv_obj_t *parent, const std::string &text, int x, int y, int width = 296);
     lv_obj_t *button(lv_obj_t *parent, const std::string &text, int x, int y, int width, Command cmd, int argument = 0, int height = 27);
     lv_obj_t *row(lv_obj_t *parent, const std::string &title, const std::string &detail, int y, Command command, int argument, const std::string &badge, uint32_t color, int height = 38);
-    lv_obj_t *toggle(const std::string &title, bool on, int y, Command command);
+    lv_obj_t *toggle(const std::string &title, bool on, int y, Command command, const std::string &badge, uint32_t color);
     void sliding(lv_obj_t *object, bool on);
-    void lockedItem(uint32_t id); void alarmButtons();
+    void wire(lv_obj_t *object, Command command, int argument);
+    void showMenu(); void itemCard(uint32_t id); void editItem(uint32_t id); void alarmButtons();
+    void agendaList(lv_obj_t *list, const std::string &query, int &y); void noteCards(lv_obj_t *list, const std::string &query, int &y); void sketchCards(lv_obj_t *list, const std::string &query, int &y);
+    void refreshCountdown(); std::string eventMoment(const Appointment &event) const;
     void clear(); void render(); void list(); void calendar();
     void editor(Form form, bool restoreDraft); void clock(); void calculator();
     void grid(); void canvas(); void settings();
@@ -90,6 +98,12 @@ private:
     std::vector<bool> multiline_;
     size_t field_ = 0;
     std::string search_, message_;
+    std::string smsRequest_;
+    uint32_t card_ = 0;     // The event or contact on screen.
+    unsigned clockTab_ = 0; // Clock, stopwatch, timer.
+    std::vector<std::pair<std::string, std::string>> calculations_; // Newest first; gone with the power.
+    std::deque<std::vector<uint8_t>> thumbnails_; std::deque<lv_img_dsc_t> thumbnailImages_;
+    lv_obj_t *countdown_ = nullptr; int64_t countdownStart_ = 0, countdownEnd_ = 0;
     lv_obj_t *canvas_ = nullptr, *cursor_ = nullptr, *clockLabel_ = nullptr, *stopwatchLabel_ = nullptr, *timerLabel_ = nullptr, *dateLabel_ = nullptr, *answer_ = nullptr;
     std::vector<lv_color_t> canvasPixels_;
     uint32_t lastClock_ = 0, revision_ = 0;

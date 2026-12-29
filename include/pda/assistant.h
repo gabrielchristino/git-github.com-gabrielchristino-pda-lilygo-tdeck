@@ -129,7 +129,7 @@ private:
     std::string followUp(System &system, const std::string &raw);
     std::string smallTalk(System &system, const std::vector<Token> &tokens);
     std::string deviceTalk(System &system, const std::vector<Token> &tokens);
-    std::string phoneTalk(const std::vector<Token> &tokens, bool question);
+    std::string phoneTalk(System &system, const std::vector<Token> &tokens, bool question);
     std::string openTalk(const std::vector<Token> &tokens);
     std::string noteTalk(System &system, const std::string &raw, std::vector<Token> tokens);
     std::string previewAppend(System &system, uint32_t note, const std::string &item);

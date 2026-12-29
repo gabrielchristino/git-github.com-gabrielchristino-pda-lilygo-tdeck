@@ -36,7 +36,7 @@ void Shell::buildUpdate() {
         lv_obj_set_style_text_font(label, font, 0); lv_obj_set_style_text_color(label, lv_color_hex(color), 0); lv_label_set_text(label, text.c_str()); return label;
     };
     const bool ready = state == Updater::State::Ready, receiving = state == Updater::State::Receiving;
-    line(ready ? "Versão nova pronta" : "Atualizar o sistema", &pda_font_title, 10, style::selected);
+    line(ready ? "Versão nova pronta" : "Atualizar o sistema", &pda_font_title, 10, style::accentText(style::selected));
     std::string text = "Versão " + updater_->version() + "\n";
     if (ready) text = updater_->incoming() + "\nReiniciar leva alguns segundos e seus dados ficam. Também vale na próxima vez que ligar.";
     else if (receiving) text += "Você pode continuar usando.";

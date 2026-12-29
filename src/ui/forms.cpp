@@ -11,24 +11,25 @@ namespace pda {
 void Workspace::formFields(const std::vector<std::string> &names, const std::vector<std::string> &values, const std::vector<bool> &multiline) {
     multiline_ = multiline;
     const bool note = form_ == Form::Note;
-    int y = note ? 31 : 34;
+    int y = note ? 0 : form_ == Form::Calculator ? 50 : 34;
     for (size_t i = 0; i < names.size(); ++i) {
-        const int height = note ? (i ? 118 : 30) : multiline[i] ? 97 : 32;
-        if (!note) {
+        const int height = note ? (i ? 150 : 28) : multiline[i] ? 97 : 32;
+        if (!note && form_ != Form::Calculator) {
             auto *name = label(body_, names[i], 2, y, 300); y += 15;
             lv_obj_set_style_text_font(name, &pda_font_small, 0); lv_obj_set_style_text_color(name, lv_color_hex(style::muted), 0);
         }
         auto *area = lv_textarea_create(body_);
-        lv_obj_set_pos(area, 0, y); lv_obj_set_size(area, 308, height);
+        lv_obj_set_pos(area, 0, y); lv_obj_set_size(area, note && !i ? 166 : 308, height);
         lv_obj_set_style_pad_hor(area, 9, 0); lv_obj_set_style_pad_ver(area, 5, 0); lv_obj_set_style_radius(area, 9, 0);
         lv_obj_set_style_bg_color(area, lv_color_hex(style::field), 0);
-        lv_obj_set_style_text_color(area, lv_color_hex(style::ink), 0);
+        lv_obj_set_style_text_color(area, lv_color_hex(style::ink), 0); lv_obj_set_style_text_color(area, lv_color_hex(style::muted), LV_PART_TEXTAREA_PLACEHOLDER);
         lv_obj_set_style_text_font(area, note && !i ? &pda_font_bold : &pda_font, 0);
         for (lv_style_selector_t state : {lv_style_selector_t(0), lv_style_selector_t(LV_STATE_FOCUSED), lv_style_selector_t(LV_STATE_EDITED)}) {
             lv_obj_set_style_outline_width(area, 0, state);
             lv_obj_set_style_border_width(area, state == LV_STATE_EDITED ? 2 : 1, state);
-            lv_obj_set_style_border_color(area, lv_color_hex(state ? style::accent() : style::line), state);
+            lv_obj_set_style_border_color(area, lv_color_hex(state == LV_STATE_EDITED ? style::accentText() : style::line), state);
         }
+        style::focusFrame(area); lv_obj_set_style_outline_width(area, 0, LV_STATE_EDITED); // While writing, the cursor tells.
         lv_obj_set_style_border_color(area, lv_color_hex(style::accent()), LV_PART_CURSOR | LV_STATE_FOCUSED);
         if (note) lv_textarea_set_placeholder_text(area, i ? "Escreva aqui" : "Título");
         lv_textarea_set_one_line(area, !multiline[i]);
@@ -38,7 +39,7 @@ void Workspace::formFields(const std::vector<std::string> &names, const std::vec
         lv_obj_add_event_cb(area, clicked, LV_EVENT_CLICKED, this);
         lv_obj_add_event_cb(area, changed, LV_EVENT_VALUE_CHANGED, this);
         lv_group_add_obj(focus_, area); focusables_.push_back(area); fields_.push_back(area);
-        y += height + (note ? 3 : 7);
+        y += height + (note ? 4 : 7);
     }
 }
 void Workspace::editor(Form form, bool restoreDraft) {
@@ -83,14 +84,12 @@ void Workspace::editor(Form form, bool restoreDraft) {
         v.draft = values; v.field = form == Form::Note ? 1 : 0; v.caret = 0; v.editing = true;
     }
     v.view = 1; v.form = uint8_t(form);
-    const bool note = form == Form::Note; // One more button: the emoji.
-    style::primary(button(body_, "Salvar", 0, 0, note ? 60 : 70, Command::SaveForm));
-    button(body_, "Símbolos", note ? 64 : 76, 0, note ? 76 : 80, Command::Symbols);
-    if (note) button(body_, "😀", 144, 0, 34, Command::Emoji);
-    if (form == Form::Note || form == Form::Contact || form == Form::Event || form == Form::Rename || form == Form::Alarm)
-        button(body_, "Excluir", note ? 182 : 162, 0, note ? 62 : 70, Command::DeleteItem);
-    if (form == Form::Note) button(body_, "Lista", 248, 0, 60, Command::BackList);
-    if (form == Form::Alarm) { auto *on = button(body_, v.draft[3] == "1" ? "Ligado" : "Desligado", 238, 0, 70, Command::AlarmOn); style::chosen(on, v.draft[3] == "1"); }
+    const bool note = form == Form::Note, removable = note || form == Form::Contact || form == Form::Event || form == Form::Rename || form == Form::Alarm;
+    style::primary(button(body_, "Salvar", note ? 246 : 0, 0, note ? 62 : 70, Command::SaveForm, 0, note ? 28 : 27));
+    if (note) button(body_, "😀", 170, 0, 34, Command::Emoji, 0, 28);
+    if (removable) button(body_, "•••", note ? 208 : 274, 0, 34, Command::More, 0, note ? 28 : 27);
+    if (form == Form::Alarm) { auto *on = button(body_, v.draft[3] == "1" ? "Ligado" : "Desligado", 76, 0, 80, Command::AlarmOn); style::chosen(on, v.draft[3] == "1"); }
+    else if (!note) button(body_, "Símbolos", 76, 0, 80, Command::Symbols);
     formFields(names, v.draft, multiline);
     if (form == Form::Alarm) alarmButtons();
     const size_t index = std::min<size_t>(v.field, fields_.size() - 1);
@@ -105,9 +104,6 @@ void Workspace::alarmButtons() {
     const int days = atoi(sys_.state.session.draft[2].c_str());
     for (int i = 0; i < 7; ++i) {
         auto *day = button(body_, names[i], i * 44, 144, 41, Command::AlarmDay, i, 30); style::chosen(day, days >> i & 1);
-        lv_obj_set_style_border_width(day, 3, LV_STATE_FOCUSED); lv_obj_set_style_border_color(day, lv_color_hex(style::ink), LV_STATE_FOCUSED);
-        lv_obj_set_style_bg_color(day, lv_color_hex(days >> i & 1 ? style::accent() : style::surface), LV_STATE_FOCUSED);
-        lv_obj_set_style_text_color(day, lv_color_hex(days >> i & 1 ? style::onSelected : style::ink), LV_STATE_FOCUSED);
     }
 }
 void Workspace::fieldFocus(size_t index, bool edit) {
@@ -197,6 +193,10 @@ bool Workspace::saveForm(bool quiet) {
     checkpoint(); auto &s = sys_.state; auto &v = s.session; const auto values = v.draft;
     if (form_ == Form::Calculator) {
         // The result is already on screen; keep the expression ready to change.
+        const auto value = Evaluator().expression(s.calculator);
+        if (value.kind == ValueKind::Number && !s.calculator.empty() && (calculations_.empty() || calculations_[0].first != s.calculator)) {
+            calculations_.insert(calculations_.begin(), {s.calculator, value.display()}); if (calculations_.size() > 8) calculations_.pop_back();
+        }
         v.editing = true; v.caret = lv_textarea_get_cursor_pos(fields_[0]); sys_.changed(true); render(); return true;
     }
     if (form_ == Form::Note && values.size() == 2) { v.view = 0; }

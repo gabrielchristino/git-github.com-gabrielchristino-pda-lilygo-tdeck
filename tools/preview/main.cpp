@@ -80,6 +80,8 @@ static lv_obj_t *findButton(lv_obj_t *parent,const char *text) {
     return nullptr;
 }
 static void click(const char *text) { auto *b=findButton(lv_scr_act(),text); require(b!=nullptr,text); lv_event_send(b,LV_EVENT_CLICKED,nullptr); pump(); }
+// The actions behind the "•••" button.
+static void menu(const char *text) { click("•••"); click(text); }
 static void areas(lv_obj_t *root,std::vector<lv_obj_t *> &out) {
     if(lv_obj_check_type(root,&lv_textarea_class)) out.push_back(root);
     for(uint32_t i=0;i<lv_obj_get_child_cnt(root);++i) areas(lv_obj_get_child(root,i),out);
@@ -157,6 +159,8 @@ static void fontReferenceCaptures() {
 }
 #include "phone_test.h"
 #include "update_test.h"
+#include "weather_test.h"
+#include "look_test.h"
 int main() {
     lv_init();
     static std::vector<uint8_t> assetData; { std::ifstream file(PDA_ASSETS_PATH,std::ios::binary); assetData.assign(std::istreambuf_iterator<char>(file),{}); }
@@ -170,10 +174,15 @@ int main() {
     shell=&view; systemState=&system; system.begin(&memory,&platform,0); view.begin(true,system); pump();
     view.setBatteryPercent(100); pump();
     save("home.ppm");
-    input(pda::Action::Move,1,0); input(pda::Action::Activate);
-    require(!strcmp(title(),"Calendário"),"ball moves right on the home grid");
-    home(); input(pda::Action::ToggleNavigation); type("sda"); input(pda::Action::Activate,0,0,13);
-    require(!strcmp(title(),"Calculadora"),"home WASD mode walks the grid in two dimensions");
+    input(pda::Action::Move,0,1); input(pda::Action::Move,0,1); input(pda::Action::Move,1,0); input(pda::Action::Activate);
+    require(strcmp(title(),"Início")&&!shell->atHome(),"the ball reaches the favorites"); home();
+    type(" "); require(!strcmp(title(),"Todos os apps"),"space opens every app"); save("home-apps.ppm"); input(pda::Action::Move,1,0); input(pda::Action::Activate);
+    require(!strcmp(title(),"Calendário"),"ball moves right on the grid"); home(); require(strcmp(title(),"Todos os apps"),"back on the first page"); type(" ");
+    input(pda::Action::ToggleNavigation); type("sd"); input(pda::Action::Activate,0,0,13);
+    require(!strcmp(title(),"Calculadora"),"WASD mode walks the grid in two dimensions");
+    // Favorites: added and removed with the space bar, the oldest leaves when it is full.
+    { const std::string before=shell->look(); home(); type("  "); require(shell->takeLookChanged()&&shell->look()!=before&&shell->look().substr(shell->look().size()-2)==" 0","favorite added"); save("home-favorite.ppm");
+      input(pda::Action::Backspace); require(shell->atHome()&&findButton(lv_scr_act(),"Agenda")&&!findButton(lv_scr_act(),"Notas"),"on the first page"); shell->setLook(before); }
     home(); input(pda::Action::Move,0,-1); type("ag"); save("home-search.ppm"); input(pda::Action::Backspace); input(pda::Action::Backspace);
     require(shell->atHome() && !findButton(lv_scr_act(),"Anotar: ag"),"erasing the search returns to the icons");
     type("12*(3+4)"); save("home-math.ppm"); require(findButton(lv_scr_act(),"= 84"),"typing a calculation on the home shows its result");
@@ -181,9 +190,10 @@ int main() {
     launch("Lembrar do pao"); require(!strcmp(title(),"Notas") && system.state.notes.size()==1 && system.state.notes[0].text=="Lembrar do pao" && system.state.session.editing,"text typed on the home becomes a note");
     home(); type("lembrar"); input(pda::Action::Activate,0,0,13);
     require(system.state.session.document==system.state.notes[0].id && system.state.notes.size()==1,"home search opens an existing note");
-    click("Excluir"); click("Confirmar"); require(system.state.notes.empty(),"quick note removed");
+    click("•••"); save("note-menu.ppm"); input(pda::Action::Backspace); require(system.state.session.editing,"closing the menu returns to the text");
+    menu("Excluir"); click("Confirmar"); require(system.state.notes.empty(),"quick note removed");
     input(pda::Action::Backspace); require(shell->atHome(),"Backspace outside a field goes back");
-    launch("notas"); click("Novo"); type("Texto persistente"); click("Símbolos"); click("ç");
+    launch("notas"); click("Novo"); type("Texto persistente"); menu("Símbolos"); click("ç");
     require(system.state.notes.size()==1 && system.state.notes[0].text=="Texto persistenteç","note + UTF-8 symbol insertion");
     fill(0,"Minha nota"); save("notes.ppm");
     const uint32_t noteId=system.state.notes[0].id;
@@ -196,11 +206,11 @@ int main() {
     require(system.state.notes[0].text.find("wasd$")!=std::string::npos,"text mode preserves all WASD letters and literal dollar");
     input(pda::Action::ToggleNavigation); input(pda::Action::Activate,0,0,13);
     require(!system.state.session.editing,"Enter exits multiline cursor mode without inserting newline");
-    type("wwa"); input(pda::Action::Activate,0,0,13); // Title, emoji, then Symbols.
+    type("wdd"); input(pda::Action::Activate,0,0,13); input(pda::Action::Activate,0,0,13); // Title, emoji, the menu, then Symbols.
     type("sdw"); input(pda::Action::Activate,0,0,13); // Row down, right, row up -> digit 1.
     require(system.state.session.editing && system.state.notes[0].text.find('1')!=std::string::npos,"symbol palette supports WASD rows and Enter without ball or touch");
-    launch("contatos"); click("Novo"); fill(0,"Ana"); fill(1,"+55 11 99999-0000"); fill(2,"ana@example.com"); click("Salvar");
-    require(system.state.contacts[0].name=="Ana","contact save"); save("contacts.ppm");
+    launch("contatos"); click("Novo"); fill(0,"Isabel"); fill(1,"+55 11 99999-0000"); fill(2,"isabel@example.com"); click("Salvar");
+    require(system.state.contacts[0].name=="Isabel","contact save"); save("contacts.ppm");
     // Complete create/edit/delete using keyboard events, without ball or touch.
     input(pda::Action::Activate,0,0,13);
     for(int i=0;i<20;++i) input(pda::Action::Backspace);
@@ -211,10 +221,10 @@ int main() {
     type("wwwwa"); // Up through the fields, then left to Save.
     input(pda::Action::Activate,0,0,13);
     require(system.state.contacts.size()==2 && system.state.contacts[1].name=="Bruno" && system.state.contacts[1].detail=="Sem touch","keyboard-only multi-field editing");
-    input(pda::Action::Move,0,1); input(pda::Action::Move,0,1); input(pda::Action::Activate,0,0,13);
-    input(pda::Action::Activate,0,0,13); type("wwd"); input(pda::Action::Activate,0,0,13);
+    input(pda::Action::Move,0,1); input(pda::Action::Activate,0,0,13); require(chatTextPresent(lv_scr_act(),"Sem touch"),"the contact opens whole"); save("contact-card.ppm");
+    type("dd"); input(pda::Action::Activate,0,0,13);
     type("a"); input(pda::Action::Activate,0,0,13);
-    require(system.state.contacts.size()==1 && system.state.contacts[0].name=="Ana","keyboard-only delete confirmation");
+    require(system.state.contacts.size()==1 && system.state.contacts[0].name=="Isabel","keyboard-only delete confirmation");
     launch("agenda"); click("Novo"); fill(0,"Reunião"); fill(1,"20/10/2026 09:30"); fill(3,"5"); click("Salvar");
     require(system.state.appointments.size()==1 && system.state.appointments[0].reminderMinutes==5,"appointment save"); save("agenda.ppm");
     launch("calendario"); require(!strcmp(title(),"Calendário"),"accent-insensitive launcher search"); save("calendar.ppm");
@@ -234,7 +244,7 @@ int main() {
     require(system.state.session.x==cursorX-2 && system.state.session.y==cursorY-2,"drawing keyboard left and up");
     type("ds");
     require(system.state.session.x==cursorX && system.state.session.y==cursorY,"drawing keyboard right and down");
-    click("Limpar"); click("Cancelar"); require(system.state.sketches[0].pixel(144,64),"cancel clear keeps drawing");
+    save("drawing.ppm"); menu("Limpar"); click("Cancelar"); require(system.state.sketches[0].pixel(144,64),"cancel clear keeps drawing");
     launch("planilha"); click("Novo"); type("12"); input(pda::Action::Activate,0,0,13); input(pda::Action::Move,1,0);
     type("_-A1*2"); input(pda::Action::Activate,0,0,13);
     require(system.state.sheets[0].get(0,1)=="=A1*2","keyboard symbol composition");
@@ -257,8 +267,8 @@ int main() {
     require(system.state.session.row==0 && system.state.session.column==1,"keyboard resumes content navigation after menu");
     launch("calculadora"); type("2+3*4"); save("calculator.ppm"); input(pda::Action::Activate,0,0,13);
     require(system.state.calculator=="12*(3+4)2+3*4" && system.state.session.editing,"calculator continues at the end of the previous expression");
-    fill(0,"2+3*4"); require(chatTextPresent(lv_scr_act(),"= 14"),"calculator shows a live result"); save("calculator-result.ppm");
-    launch("relogio"); save("clock.ppm"); click("Timer"); fill(0,"1"); click("Salvar"); require(system.state.timerRunning && system.state.timerMs<=60000,"timer start");
+    fill(0,"2+3*4"); require(chatTextPresent(lv_scr_act(),"= 14"),"calculator shows a live result"); save("calculator-result.ppm"); input(pda::Action::Activate,0,0,13); click("Limpar"); require(system.state.calculator.empty(),"calculator cleared"); click("2+3*4  =  14"); require(system.state.calculator=="2+3*4","a past calculation comes back"); fill(0,"2+"); require(chatTextPresent(lv_scr_act(),"Conta incompleta"),"problems in plain words"); save("calculator-history.ppm");
+    launch("relogio"); save("clock.ppm"); type("3"); save("clock-stopwatch.ppm"); click("Timer"); save("clock-timer.ppm"); click("5m"); require(system.state.timerRunning&&system.state.timerMs>290000,"ready-made timer"); click("Zerar"); click("Outro"); fill(0,"1"); click("Salvar"); require(system.state.timerRunning && system.state.timerMs<=60000,"timer start");
     launch("ajustes"); save("settings.ppm"); click("Salvar agora"); click("Voltar");
     const bool sound=system.state.preferences.sound;
     type("s"); input(pda::Action::Activate,0,0,13);
@@ -385,7 +395,7 @@ int main() {
     type("b"); require(findButton(lv_scr_act(),"Pesquisar"),"map street search opens from keyboard");
     type("zzzzzzzz"); input(pda::Action::Activate,0,0,13); save("map-search-empty.ppm");
     require(system.state.session.draft==mapStart,"unsuccessful street search preserves viewport");
-    click("Voltar"); click("Menu"); click("Buscar");
+    click("Voltar"); click("Menu"); click("Buscar rua");
     type("nacoes unidas"); input(pda::Action::Activate,0,0,13); save("map-search-results.ppm");
     input(pda::Action::Activate,0,0,13);
     require(findButton(lv_scr_act(),"Menu") && !findButton(lv_scr_act(),"Pesquisar") && system.state.session.draft[2]=="2","map search Enter centers selected street");
@@ -418,7 +428,7 @@ int main() {
     require(findButton(lv_scr_act(),"Voltar")!=nullptr,"map cannot invent GPS fix"); click("Voltar");
     click("Menu"); require(findButton(lv_scr_act(),"+ Zoom")!=nullptr,"map touch opens controls"); save("map-menu.ppm");
     click("+ Zoom"); require(system.state.session.draft[2]=="2","map touch button zoom");
-    click("Fechar"); require(!findButton(lv_scr_act(),"+ Zoom"),"map touch closes controls");
+    click("X"); require(!findButton(lv_scr_act(),"+ Zoom"),"map touch closes controls");
     type("l"); save("map-no-labels.ppm"); type("l");
     type("m"); require(findButton(lv_scr_act(),"Início")!=nullptr,"map keyboard opens controls"); type("m");
     pda::maps::updateGps(true,-23.6305,-46.7200,8); pump(); type("f"); save("map-test-gps.ppm");
@@ -643,9 +653,9 @@ int main() {
     click("Celular");
     require(chosenPeer=="phone" && !remoteConnected,"peer selection uses stable identity and waits for host");
     remoteConnected=true; pairedPeers[1].connected=true; pump(600);
-    require(findButton(lv_scr_act(),"Computador [on]") && findButton(lv_scr_act(),"Celular * [on]"),"both live links show connection and selected destination separately");
-    click("Computador [on]"); require(remoteConnected,"selecting a live PC does not wait for reconnection");
-    click("Celular [on]"); require(remoteConnected,"selecting a live phone preserves the PC link");
+    require(chatTextPresent(findButton(lv_scr_act(),"Computador"),"Conectado") && chatTextPresent(findButton(lv_scr_act(),"Celular"),"Em uso  •  conectado"),"both live links show connection and selected destination separately");
+    click("Computador"); require(remoteConnected,"selecting a live PC does not wait for reconnection");
+    click("Celular"); require(remoteConnected,"selecting a live phone preserves the PC link");
     click("Teclado"); type("a"); lastRemoteKey(4,0);
     click("Aparelhos"); click("Nome"); click("Aparelho");
     require(pairedPeers[0].id=="pc" && pairedPeers[0].name=="Aparelho","rename changes label without changing identity");
@@ -829,7 +839,7 @@ int main() {
     pda::System chatReboot;require(chatReboot.begin(&memory,&platform,0)==pda::LoadResult::Loaded,"chat session remains compatible with original storage schema");
     puts("chat: real model, keyboard/touch, note confirmation, transient history and storage compatibility OK");
 #endif
-    phoneTests(); updateTests();
+    phoneTests(); updateTests(); weatherTests(); lookTests();
     fontReferenceCaptures();
     unsigned unique=0; for(const auto &entry:checkedGlyphs) unique+=unsigned(entry.second.size());
     fprintf(glyphReport,"# %u unique font/codepoint pairs; %u glyph checks; %u visible labels; zero missing/clipped glyphs\n",unique,glyphChecks,labelChecks);

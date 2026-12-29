@@ -113,7 +113,7 @@ static void syncTests() {
     check( r.sys.state.notes.size() == 1 && r.sys.state.appointments.empty(), "bad messages change nothing");
     for (int i = 0; i < 40; ++i) r.say(json::Object().put("t", "put").put("k", "n").put("u", "m" + std::to_string(i)).put("h", "1").raw("r", "{\"title\":\"a\",\"text\":\"b\"}").str());
     check(r.sys.state.notes.size() == limits::notes && r.sys.save(), "limit respected");
-    Rig d; d.start(); d.heard(); d.memory.fail = true; Contact c; c.id = d.sys.state.allocateId(); c.name = "Ana"; d.sys.state.contacts.push_back(c); d.sys.changed(true); d.step(12000);
+    Rig d; d.start(); d.heard(); d.memory.fail = true; Contact c; c.id = d.sys.state.allocateId(); c.name = "Isabel"; d.sys.state.contacts.push_back(c); d.sys.changed(true); d.step(12000);
     check(d.last("manifest").text("k").empty(), "unsaved data stays here"); d.memory.fail = false; d.step(12000); check(d.last("manifest").text("k") == "c", "sent once saved");
 }
 static void alarmTests() {
@@ -144,17 +144,32 @@ static void settingsTests() {
 }
 static void phoneTests() {
     Rig r; r.start(); r.heard(); PhoneNotice banner;
-    r.say("{\"t\":\"notify\",\"id\":5,\"src\":\"WhatsApp\",\"title\":\"Ana \xF0\x9F\x98\x80\",\"body\":\"Oi — tudo \xE2\x82\xAC""5\xF0\x9F\x91\x8D?\",\"reply\":true}");
-    check(r.phone.unread() == 1 && r.phone.takeBanner(banner) && banner.title == "Ana 😀" && banner.text == "Oi — tudo EUR5👍?" && !r.phone.takeBanner(banner), "notice");
-    r.say("{\"t\":\"notify\",\"id\":5,\"src\":\"WhatsApp\",\"title\":\"Ana 😀\",\"body\":\"Oi — tudo EUR5👍?\",\"reply\":true}"); check(r.phone.notices().size() == 1 && !r.phone.takeBanner(banner), "repeated notice is quiet");
+    r.say("{\"t\":\"notify\",\"id\":5,\"src\":\"WhatsApp\",\"title\":\"Isabel \xF0\x9F\x98\x80\",\"body\":\"Oi — tudo \xE2\x82\xAC""5\xF0\x9F\x91\x8D?\",\"reply\":true}");
+    check(r.phone.unread() == 1 && r.phone.takeBanner(banner) && banner.title == "Isabel 😀" && banner.text == "Oi — tudo EUR5👍?" && !r.phone.takeBanner(banner), "notice");
+    r.say("{\"t\":\"notify\",\"id\":5,\"src\":\"WhatsApp\",\"title\":\"Isabel 😀\",\"body\":\"Oi — tudo EUR5👍?\",\"reply\":true}"); check(r.phone.notices().size() == 1 && !r.phone.takeBanner(banner), "repeated notice is quiet");
     check(r.phone.reply(5, "ok") && r.phone.unread() == 0, "reply"); auto m = r.last("notify"); check(m.text("n") == "reply" && m.text("msg") == "ok" && m.integer("id") == 5, "reply sent");
     r.phone.dismiss(5); check(r.last("notify").text("n") == "dismiss" && r.phone.notices().empty() && !r.phone.reply(5, "x"), "dismiss");
     for (int i = 0; i < 60; ++i) r.say(json::Object().put("t", "notify").put("id", 100 + i).put("title", "t").str());
     check(r.phone.notices().size() == Companion::maxNotices && r.phone.notices()[0].id == 159, "bounded");
     r.say("{\"t\":\"notify-\",\"id\":159}"); check(!r.phone.notice(159), "removed by the phone");
-    r.say("{\"t\":\"call\",\"cmd\":\"incoming\",\"name\":\"Bia\",\"number\":\"11\"}"); check(r.phone.call().ringing && r.phone.call().name == "Bia", "call"); r.say("{\"t\":\"call\",\"cmd\":\"end\"}"); check(!r.phone.call().ringing, "call ended");
+    r.say("{\"t\":\"call\",\"cmd\":\"incoming\",\"name\":\"Isabel\",\"number\":\"11\"}"); check(r.phone.call().ringing && r.phone.call().name == "Isabel", "call"); r.say("{\"t\":\"call\",\"cmd\":\"end\"}"); check(!r.phone.call().ringing, "call ended");
     r.say("{\"t\":\"musicinfo\",\"artist\":\"A\",\"track\":\"B\"}"); r.say("{\"t\":\"musicstate\",\"state\":\"play\"}"); check(r.phone.music().playing && r.phone.music().track == "B", "music");
     r.say("{\"t\":\"weather\",\"temp\":298,\"hi\":303,\"lo\":291,\"txt\":\"Sol\",\"code\":800}"); check(r.phone.weather().valid && r.phone.weather().temp == 25, "weather");
+    // The forecast: asked for, kept for the next start and read again.
+    auto &w = r.phone; r.heard(); w.refreshWeather(); check(w.weatherAsked() && r.last("weather").flag("now"), "a new reading is asked");
+    r.step(500); r.step(30 * 60000); check(!w.weatherAsked() && r.last("weather").text("t") == "weather", "given up, then asked again after half an hour");
+    r.say("{\"t\":\"forecast\",\"at\":1798459200,\"loc\":\"Lugar\",\"temp\":24,\"feels\":26,\"code\":801,\"hum\":70,\"wind\":12,\"dir\":135,\"hours\":[[1798459200,24,801,5],[1798462800,26,500,60],[1798466400,27,800,30]],"
+        "\"days\":[[1798470000,28,19,801,60,1798446000,1798495200,9],[1798556400,30,-2,211,80,0,0,3]]}");
+    check(!w.weatherAsked() && w.takeForecastChanged() && !w.takeForecastChanged(), "forecast arrived"); const Forecast &f = w.forecast(); Forecast::Now now;
+    check(f.valid && f.hours.size() == 3 && f.days.size() == 2 && f.days[1].low == -2 && f.feels == 26, "forecast read");
+    check(f.now(1798459300, now) && now.temp == 24 && now.measured, "fresh reading"); check(f.now(1798466500, now) && now.temp == 27 && !now.measured, "an old one gives way to the hours");
+    check(!f.now(1798480000, now), "nothing after the last hour"); check(f.rainAhead(1798459200, -180) == 60 && f.rainAhead(1798466500, -180) == 30, "rain left today");
+    check(!f.night(1798459200, -180) && f.night(1798440000, -180) && f.night(1798500000, -180), "night by the sun");
+    check(f.day(20261229, -180) == &f.days[1] && !f.day(20261231, -180), "days by date"); check(!strcmp(windName(135), "SE") && !strcmp(windName(350), "N"), "wind");
+    const std::string kept = f.encode(); Companion other; other.restoreForecast(kept); check(other.forecast().encode() == kept && !other.takeForecastChanged(), "kept forecast");
+    other.restoreForecast("lixo"); other.restoreForecast("{\"t\":\"forecast\",\"at\":1,\"temp\":1,\"days\":[]}"); check(other.forecast().encode() == kept, "a broken one changes nothing");
+    r.say(kept); check(!w.takeForecastChanged(), "the same forecast is not written again");
+    r.say("{\"t\":\"forecast\",\"why\":\"location\"}"); check(w.weatherBlocked() && f.valid, "no location: the last one stays"); r.say(kept); check(!w.weatherBlocked(), "location allowed again");
     r.say("{\"t\":\"time\",\"utc\":1798500000,\"tz\":-180}"); check(r.clock.epoch == 1798500000 && r.sys.state.preferences.timezoneMinutes == -180, "time");
     r.say("{\"t\":\"find\",\"n\":true}"); check(r.sys.timerAlertActive(), "find me"); r.say("{\"t\":\"find\",\"n\":false}"); check(!r.sys.timerAlertActive(), "found");
     { Rig s; s.start(); auto &p = s.sys.state.preferences; p.sound = false; int &rung = s.clock.alerts;
@@ -167,16 +182,16 @@ static void phoneTests() {
     r.phone.setBattery(79); check(r.last("status").text("t").empty(), "small battery change"); r.phone.setBattery(70); check(r.last("status").integer("bat") == 70, "battery");
     // SMS: the phone's answer, a refusal, no answer and a lost link each end in one notice.
     const size_t others = r.phone.notices().size();
-    check(!r.phone.sendSms("Ana", "", "oi") && !r.phone.sendSms("Ana", "123", ""), "sms needs number and text");
-    check(r.phone.sendSms("Ana", "+55 (11) 98888-1111", "já \"vou\""), "sms"); auto sms = r.last("sms");
+    check(!r.phone.sendSms("Isabel", "", "oi") && !r.phone.sendSms("Isabel", "123", ""), "sms needs number and text");
+    check(r.phone.sendSms("Isabel", "+55 (11) 98888-1111", "já \"vou\""), "sms"); auto sms = r.last("sms");
     check(sms.text("tel") == "+5511988881111" && sms.text("msg") == "já \"vou\"" && sms.integer("n") == 1, "sms sent to the phone");
     r.say("{\"t\":\"sms\",\"n\":9,\"ok\":true}"); check(r.phone.notices().size() == others, "unknown result ignored");
     r.say("{\"t\":\"sms\",\"n\":1,\"ok\":true}"); r.say("{\"t\":\"sms\",\"n\":1,\"ok\":true}");
     check(r.phone.notices().size() == others + 1 && r.phone.notices()[0].title == "SMS enviado" && r.phone.notices()[0].local() && r.phone.takeBanner(banner), "sms result, once");
     r.heard(); r.phone.dismiss(r.phone.notices()[0].id); check(r.heard().empty() && r.phone.notices().size() == others, "own notices stay here");
-    r.phone.sendSms("Ana", "123456", "a"); r.say("{\"t\":\"sms\",\"n\":2,\"ok\":false,\"why\":\"permission\"}"); check(r.phone.notices()[0].title == "SMS não enviado" && r.phone.notices()[0].text.find("Permitir") != std::string::npos, "sms refused");
-    r.phone.sendSms("Ana", "123456", "a"); r.step(125000); check(r.phone.notices()[0].title == "SMS sem confirmação", "sms without answer");
-    r.phone.sendSms("Bia", "123456", "a"); r.phone.disconnected(); check(r.phone.notices()[0].text.find("Bia") != std::string::npos && !r.phone.sendSms("Ana", "123456", "a"), "sms and a lost link");
+    r.phone.sendSms("Isabel", "123456", "a"); r.say("{\"t\":\"sms\",\"n\":2,\"ok\":false,\"why\":\"permission\"}"); check(r.phone.notices()[0].title == "SMS não enviado" && r.phone.notices()[0].text.find("Permitir") != std::string::npos, "sms refused");
+    r.phone.sendSms("Isabel", "123456", "a"); r.step(125000); check(r.phone.notices()[0].title == "SMS sem confirmação", "sms without answer");
+    r.phone.sendSms("Isabel", "123456", "a"); r.phone.disconnected(); check(r.phone.notices()[0].text.find("Isabel") != std::string::npos && !r.phone.sendSms("Isabel", "123456", "a"), "sms and a lost link");
     // Conversations: the phone's list, new ones, and what was sent from here.
     {
         Rig s; s.phone.openSms(); check(s.phone.smsAccess() == Companion::SmsAccess::Loading, "loading");
@@ -185,14 +200,14 @@ static void phoneTests() {
         s.say("{\"t\":\"sms-msg\",\"id\":7,\"tel\":\"11988881111\",\"me\":true,\"at\":1798459000,\"msg\":\"Tudo?\"}");
         s.say("{\"t\":\"sms-msg\",\"id\":8,\"tel\":\"Banco\",\"me\":false,\"at\":1798459100,\"msg\":\"Aviso\",\"new\":false}"); s.say("{\"t\":\"sms-end\",\"ok\":true}");
         const auto &box = s.phone.smsBox(); check(s.phone.smsAccess() == Companion::SmsAccess::Ready && box.threads().size() == 2 && box.unread() == 1, "conversations");
-        const auto *ana = box.find("11 98888-1111"); check(ana && ana->messages.size() == 2 && ana->messages[0].mine() && ana->messages[1].text == "Oi 😀" && box.threads()[0].number == ana->number, "same phone, oldest first, newest thread first");
+        const auto *isabel = box.find("11 98888-1111"); check(isabel && isabel->messages.size() == 2 && isabel->messages[0].mine() && isabel->messages[1].text == "Oi 😀" && box.threads()[0].number == isabel->number, "same phone, oldest first, newest thread first");
         s.phone.readSms("11988881111"); check(!box.unread(), "read");
-        check(s.phone.sendSms("Ana", "11988881111", "já vou 👍"), "sms from the conversation"); check(box.find("11988881111")->messages.back().state == SmsMessage::Sending, "leaving");
+        check(s.phone.sendSms("Isabel", "11988881111", "já vou 👍"), "sms from the conversation"); check(box.find("11988881111")->messages.back().state == SmsMessage::Sending, "leaving");
         const auto at = std::to_string(box.find("11988881111")->messages.back().at);
         s.say("{\"t\":\"sms-msg\",\"id\":10,\"tel\":\"+5511988881111\",\"me\":true,\"at\":" + at + ",\"msg\":\"já vou 👍\"}"); s.say("{\"t\":\"sms\",\"n\":1,\"ok\":true}");
         check(box.find("11988881111")->messages.size() == 3 && box.find("11988881111")->messages.back().state == SmsMessage::Sent && box.find("11988881111")->messages.back().id == 10, "the phone's copy does not repeat it");
-        s.phone.sendSms("Ana", "11988881111", "x"); s.say("{\"t\":\"sms\",\"n\":2,\"ok\":false,\"why\":\"radio\"}"); check(box.find("11988881111")->messages.back().state == SmsMessage::Failed, "failed");
-        s.phone.sendSms("Ana", "11988881111", "y"); s.phone.disconnected(); check(box.find("11988881111")->messages.back().state == SmsMessage::Unknown, "lost link");
+        s.phone.sendSms("Isabel", "11988881111", "x"); s.say("{\"t\":\"sms\",\"n\":2,\"ok\":false,\"why\":\"radio\"}"); check(box.find("11988881111")->messages.back().state == SmsMessage::Failed, "failed");
+        s.phone.sendSms("Isabel", "11988881111", "y"); s.phone.disconnected(); check(box.find("11988881111")->messages.back().state == SmsMessage::Unknown, "lost link");
         for (int i = 0; i < 60; ++i) s.phone.connected(0, 50), s.say("{\"t\":\"sms-msg\",\"id\":" + std::to_string(100 + i) + ",\"tel\":\"" + std::to_string(30000 + i % 45) + "\",\"at\":" + std::to_string(1798460000 + i) + ",\"msg\":\"m\"}");
         check(box.threads().size() == SmsBox::maxThreads, "bounded");
         s.say("{\"t\":\"sms-end\",\"ok\":false}"); check(s.phone.smsAccess() == Companion::SmsAccess::Denied, "no permission");

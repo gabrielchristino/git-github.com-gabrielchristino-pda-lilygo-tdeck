@@ -1,4 +1,5 @@
 #include "pda/shell.h"
+#include "pda/ui_common.h"
 #include "pda/ui_style.h"
 #include <stdio.h>
 #include <string.h>
@@ -34,30 +35,27 @@ void Shell::buildRemotePanel() {
     lv_group_remove_all_objs(focus_);
     lv_obj_clean(body_); lv_obj_scroll_to_y(body_, 0, LV_ANIM_OFF);
     for (auto &button : remoteModifiers_) button = nullptr;
-    remoteStatus_ = lv_label_create(body_); lv_obj_set_width(remoteStatus_, 216);
+    remoteStatus_ = lv_label_create(body_); lv_obj_set_width(remoteStatus_, 214);
     lv_label_set_long_mode(remoteStatus_,LV_LABEL_LONG_CLIP);
-    lv_obj_set_pos(remoteStatus_, 0, 0);
-    lv_obj_set_style_text_font(remoteStatus_, &lv_font_montserrat_12, 0);
+    lv_obj_set_pos(remoteStatus_, 4, 1);
+    lv_obj_set_style_text_font(remoteStatus_, &pda_font_bold, 0);
     const char *tabs[] = {"Mouse", "Teclas", "F1-F12", "Símbolos"};
     for (unsigned i = 0; i < 4; ++i) {
         auto *btn = remoteTabs_[i] = lv_btn_create(body_); style::button(btn);
-        lv_obj_set_pos(btn, i * 76, 20); lv_obj_set_size(btn, 72, 27);
-        lv_obj_set_style_text_font(btn, &lv_font_montserrat_12, 0);
-        // The Portuguese tab name uses the bundled full UI font.
-        if (i == 3) lv_obj_set_style_text_font(btn, &pda_font, 0);
+        lv_obj_set_pos(btn, i * 78, 24); lv_obj_set_size(btn, 74, 28);
         lv_obj_set_user_data(btn, reinterpret_cast<void *>(tabAction | i));
         lv_obj_add_event_cb(btn, remoteClicked, LV_EVENT_CLICKED, this);
         auto *label = lv_label_create(btn); lv_label_set_text(label, tabs[i]); lv_obj_center(label);
         style::chosen(btn, i == remoteTab_);
     }
     remotePanel_ = lv_obj_create(body_); lv_obj_remove_style_all(remotePanel_);
-    lv_obj_set_pos(remotePanel_, 0, 51); lv_obj_set_size(remotePanel_, 300, 120);
+    lv_obj_set_pos(remotePanel_, 0, 57); lv_obj_set_size(remotePanel_, 308, 124);
     lv_obj_clear_flag(remotePanel_, LV_OBJ_FLAG_SCROLLABLE);
     auto button = [&](const char *text, unsigned position, uintptr_t action, unsigned columns = 4) {
         auto *btn = lv_btn_create(remotePanel_); style::button(btn);
-        const int spacing = columns == 6 ? 50 : 76;
-        lv_obj_set_pos(btn, (position % columns) * spacing, (position / columns) * 30);
-        lv_obj_set_size(btn, columns == 6 ? 47 : 72, 27);
+        const int spacing = columns == 6 ? 52 : 78;
+        lv_obj_set_pos(btn, (position % columns) * spacing, (position / columns) * 31);
+        lv_obj_set_size(btn, columns == 6 ? 48 : 74, 28);
         lv_obj_set_user_data(btn, reinterpret_cast<void *>(action));
         lv_obj_add_event_cb(btn, remoteClicked, LV_EVENT_CLICKED, this);
         auto *label = lv_label_create(btn); lv_label_set_text(label, text); lv_obj_center(label);
@@ -70,9 +68,9 @@ void Shell::buildRemotePanel() {
         const uint8_t usages[] = {6,25,27,29,4,22,43,0};
         for (unsigned i = 0; i < 8; ++i)
             button(shortcuts[i], i + 4, keyAction | usages[i] | ((i < 6 ? 1 : i == 6 ? 4 : 8) << 8));
-        auto *help = lv_label_create(remotePanel_); lv_obj_set_pos(help, 0, 90); lv_obj_set_width(help, 300);
-        lv_obj_set_style_text_font(help, &lv_font_montserrat_12, 0);
-        lv_label_set_text(help, "Bola: mouse | clique: esquerdo\nSegure a bola para sair.");
+        auto *help = lv_label_create(remotePanel_); lv_obj_set_pos(help, 4, 94); lv_obj_set_style_text_color(help, lv_color_hex(style::muted), 0); lv_obj_set_width(help, 300);
+        lv_obj_set_style_text_font(help, &pda_font_small, 0);
+        lv_label_set_text(help, "Bola: move o mouse  •  Clique: botão esquerdo\nSegure a bola para sair.");
     } else if (remoteTab_ == 1) {
         for (unsigned i = 0; i < 4; ++i)
             remoteModifiers_[i] = button(modifierNames[i], i, modifierAction | modifierBits[i]);
@@ -95,8 +93,8 @@ void Shell::buildRemotePanel() {
         button(remoteSymbols_ ? "Voltar" : "Mais",23,symbolsAction,6);
     }
     auto *peers=lv_btn_create(body_); style::button(peers);
-    lv_obj_set_pos(peers,224,0); lv_obj_set_size(peers,76,18);
-    lv_obj_set_style_text_font(peers,&lv_font_montserrat_12,0);
+    lv_obj_set_pos(peers,220,0); lv_obj_set_size(peers,88,20);
+    lv_obj_set_style_text_font(peers,&pda_font_small,0);
     lv_obj_set_user_data(peers,reinterpret_cast<void *>(peersAction));
     lv_obj_add_event_cb(peers,remoteClicked,LV_EVENT_CLICKED,this);
     auto *name=lv_label_create(peers); lv_label_set_text(name,"Aparelhos"); lv_obj_center(name);
@@ -145,6 +143,7 @@ void Shell::refreshRemote() {
     if (!remoteStatus_) return;
     if (remote_.connected && !remote_.connected()) remoteMask_ = 0;
     const char *text = remote_.status ? remote_.status() : "Prévia: Bluetooth indisponível";
+    lv_obj_set_style_text_color(remoteStatus_, lv_color_hex(remote_.connected && remote_.connected() ? 0x1A7A4B : style::muted), 0);
     if (strcmp(lv_label_get_text(remoteStatus_), text)) lv_label_set_text(remoteStatus_, text);
     for (unsigned i = 0; i < 4; ++i) if (remoteModifiers_[i]) {
         const bool selected = remoteMask_ & modifierBits[i];
@@ -154,7 +153,7 @@ void Shell::refreshRemote() {
     if (remoteMask_) snprintf(footer,sizeof(footer),"%s%s%s%s: próxima tecla",
         remoteMask_ & 1 ? "Ctrl " : "", remoteMask_ & 4 ? "Alt " : "",
         remoteMask_ & 2 ? "Shift " : "", remoteMask_ & 8 ? "Win " : "");
-    else snprintf(footer,sizeof(footer),"Shift+$: = | layout Inglês (US)");
+    else snprintf(footer,sizeof(footer),"Shift+$: =  •  Teclado do PC em Inglês (US)");
     if (strcmp(lv_label_get_text(footer_),footer)) lv_label_set_text(footer_,footer);
 }
 
@@ -165,12 +164,12 @@ void Shell::buildRemotePeers() {
     remotePeers_=remote_.peers?remote_.peers():std::vector<BluetoothPeer>{};
     remotePeerSignature_=peerSignature(remotePeers_); remotePeerPoll_=system_->now();
     auto label=[&](const std::string &text,int y) {
-        auto *obj=lv_label_create(body_); lv_obj_set_pos(obj,0,y); lv_obj_set_width(obj,300);
+        auto *obj=lv_label_create(body_); lv_obj_set_pos(obj,0,y); lv_obj_set_width(obj,308);
         lv_obj_set_style_text_font(obj,&pda_font,0); lv_label_set_text(obj,text.c_str()); return obj;
     };
     auto button=[&](const std::string &text,int x,int y,int width,uintptr_t action) {
         auto *obj=lv_btn_create(body_); style::button(obj);
-        lv_obj_set_pos(obj,x,y); lv_obj_set_size(obj,width,27);
+        lv_obj_set_pos(obj,x,y); lv_obj_set_size(obj,width,31);
         lv_obj_set_user_data(obj,reinterpret_cast<void *>(action));
         lv_obj_add_event_cb(obj,remoteClicked,LV_EVENT_CLICKED,this);
         auto *name=lv_label_create(obj); lv_obj_set_width(name,width-8); lv_obj_set_style_text_align(name,LV_TEXT_ALIGN_CENTER,0);
@@ -180,34 +179,37 @@ void Shell::buildRemotePeers() {
     auto edit=std::find_if(remotePeers_.begin(),remotePeers_.end(),[&](const BluetoothPeer &p){return p.id==remoteEditId_;});
     if(!remoteEditId_.empty() && edit==remotePeers_.end()) { remoteEditId_.clear(); remoteForgetConfirm_=false; }
     if(remoteEditId_.empty()) {
-        label("Aparelhos salvos (* destino)",0);
-        if(remotePeers_.empty()) label("Selecione Parear novo.\nNo celular/PC, procure\nT-Deck PDA no Bluetooth.",28);
+        lv_obj_set_style_text_font(label("Aparelhos salvos",0),&pda_font_bold,0);
+        if(remotePeers_.empty()) label("Escolha Parear novo. Depois procure\nT-Deck PDA no Bluetooth do celular ou do PC.",34);
         for(size_t i=0;i<remotePeers_.size() && i<3;++i) {
             const auto &peer=remotePeers_[i];
-            auto *use=button(peer.name+(peer.selected?" *":"")+(peer.connected?" [on]":""),0,24+int(i)*31,198,usePeerAction|i);
-            if(peer.selected) lv_obj_add_state(use,LV_STATE_CHECKED);
-            button("Nome",204,24+int(i)*31,96,editPeerAction|i);
+            auto *use=button(peer.name,0,22+int(i)*41,222,usePeerAction|i); lv_obj_set_height(use,38);
+            auto *name=lv_obj_get_child(use,0); lv_obj_set_style_text_font(name,&pda_font_bold,0); lv_obj_set_style_text_align(name,LV_TEXT_ALIGN_LEFT,0); lv_obj_set_width(name,172); lv_obj_align(name,LV_ALIGN_TOP_LEFT,40,2);
+            auto *state=lv_label_create(use); lv_obj_set_style_text_font(state,&pda_font_small,0); lv_obj_align(state,LV_ALIGN_TOP_LEFT,40,20);
+            lv_label_set_text(state,peer.selected?(peer.connected?"Em uso  •  conectado":"Em uso  •  fora de alcance"):peer.connected?"Conectado":"Salvo");
+            ui::badge(use,LV_SYMBOL_BLUETOOTH,peer.connected?0x1A7A4B:0x8A94A8,7,5);
+            auto *edit=button("Nome",228,22+int(i)*41,80,editPeerAction|i); lv_obj_set_height(edit,38);
         }
-        button("Parear novo",0,124,145,pairAction);
-        button("Teclado",151,124,149,peersBackAction);
+        style::primary(button("Parear novo",0,150,151,pairAction));
+        button("Teclado",157,150,151,peersBackAction);
     } else {
-        label(edit->name,0); label(edit->id,22);
+        lv_obj_set_style_text_font(label(edit->name,0),&pda_font_title,0); { auto *id=label(edit->id,25); lv_obj_set_style_text_font(id,&pda_font_small,0); lv_obj_set_style_text_color(id,lv_color_hex(style::muted),0); }
         if(remoteForgetConfirm_) {
             label("Esquecer este pareamento?",55);
-            auto *cancel=button("Cancelar",0,96,145,peersBackAction);
-            button("Confirmar",151,96,149,confirmPeerAction);
+            auto *cancel=button("Cancelar",0,96,151,peersBackAction);
+            button("Confirmar",157,96,151,confirmPeerAction);
             lv_group_focus_obj(cancel);
         } else {
-            button("Celular",0,49,94,namePeerAction);
-            button("Computador",100,49,100,namePeerAction|1);
-            button("Aparelho",206,49,94,namePeerAction|2);
+            button("Celular",0,49,99,namePeerAction);
+            button("Computador",104,49,99,namePeerAction|1);
+            button("Aparelho",208,49,100,namePeerAction|2);
             const auto index=size_t(edit-remotePeers_.begin());
-            button("Usar",0,85,145,usePeerAction|index);
-            button("Esquecer",151,85,149,forgetPeerAction);
-            button("Voltar",0,124,300,peersBackAction);
+            button("Usar",0,88,151,usePeerAction|index);
+            button("Esquecer",157,88,151,forgetPeerAction);
+            button("Voltar",0,132,308,peersBackAction);
         }
     }
-    lv_label_set_text(footer_,remotePeerMessage_.empty()?"WASD/Enter: escolher | Bksp: voltar":remotePeerMessage_.c_str());
+    lv_label_set_text(footer_,remotePeerMessage_.empty()?"Enter: escolher  •  Segure a bola: voltar":remotePeerMessage_.c_str());
     lv_obj_update_layout(body_);
     remoteRebuild_=false;
 }

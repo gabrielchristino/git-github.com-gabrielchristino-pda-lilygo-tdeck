@@ -321,25 +321,25 @@ static void messageTests() {
     auto ask=[&](const char *text){return chat.respond(sys,text);};
     auto says=[&](const std::string &reply,const char *part){return reply.find(part)!=std::string::npos;};
     auto sent=[&](const char *type){std::string m,found;while(host.phone.next(m)) if(m.find(std::string("\"t\":\"")+type+"\"")!=std::string::npos) found+=m;return found;};
-    for(const char *name:{"Ana Lima","Ana Paula","Beto"}) {Contact c;c.id=sys.state.allocateId();c.name=name;c.phone=c.name=="Beto"?"":"11 98888-7777";sys.state.contacts.push_back(c);}
-    check(says(ask("manda sms pra ana lima: oi"),"não está conectado")&&says(ask("sim"),"Não há pedido"),"offline: nothing waits");
+    for(const char *name:{"Isabel Lima","Isabel Paula","Beto"}) {Contact c;c.id=sys.state.allocateId();c.name=name;c.phone=c.name=="Beto"?"":"11 98888-7777";sys.state.contacts.push_back(c);}
+    check(says(ask("manda sms pra isabel lima: oi"),"não está conectado")&&says(ask("sim"),"Não há pedido"),"offline: nothing waits");
     host.phone.connected(0,80);sent("");
     auto notice=[&](int id,const char *title,const char *app,bool reply){host.phone.receive(json::Object().put("t","notify").put("id",id).put("src",app).put("title",title).put("body","oi?").put("reply",reply).str());};
     check(says(ask("responde que sim"),"Não há mensagem"),"nothing to answer");
-    notice(1,"Ana Lima","WhatsApp",true);notice(2,"Banco","Banco",false);
-    check(says(ask("responde que sim"),"Responder a Ana Lima (WhatsApp):\nsim"),"the newest that can be answered");
+    notice(1,"Isabel Lima","WhatsApp",true);notice(2,"Banco","Banco",false);
+    check(says(ask("responde que sim"),"Responder a Isabel Lima (WhatsApp):\nsim"),"the newest that can be answered");
     check(sent("notify").empty()&&says(ask("talvez"),"aguardando"),"only sim sends");
     check(says(ask("sim"),"Resposta passada"),"confirmed");const auto reply=sent("notify");
     check(says(reply,"\"id\":1")&&says(reply,"\"msg\":\"sim\"")&&says(ask("sim"),"Não há pedido")&&sent("notify").empty(),"sent once");
-    ask("responde a ana que não");host.phone.receive("{\"t\":\"notify-\",\"id\":1}");check(says(ask("sim"),"saiu dos avisos")&&sent("notify").empty(),"conversation gone");
-    notice(3,"Ana Lima","WhatsApp",true);notice(4,"Ana Paula","Telegram",true);
-    check(says(ask("responde a ana que sim"),"Mais de uma conversa")&&says(ask("sim"),"Não há pedido"),"two conversations");
-    check(says(ask("manda whatsapp pra ana: oi"),"Ana Lima (WhatsApp)"),"channel chooses");ask("cancelar");
-    check(says(ask("manda sms pra ana: oi"),"Mais de um contato"),"two contacts");
+    ask("responde a isabel que não");host.phone.receive("{\"t\":\"notify-\",\"id\":1}");check(says(ask("sim"),"saiu dos avisos")&&sent("notify").empty(),"conversation gone");
+    notice(3,"Isabel Lima","WhatsApp",true);notice(4,"Isabel Paula","Telegram",true);
+    check(says(ask("responde a isabel que sim"),"Mais de uma conversa")&&says(ask("sim"),"Não há pedido"),"two conversations");
+    check(says(ask("manda whatsapp pra isabel: oi"),"Isabel Lima (WhatsApp)"),"channel chooses");ask("cancelar");
+    check(says(ask("manda sms pra isabel: oi"),"Mais de um contato"),"two contacts");
     check(says(ask("manda sms pro beto: oi"),"sem telefone"),"contact without number");
-    ask("manda sms pra ana paula: chego às 9: ok?");ask("sim");check(says(sent("sms"),"\"msg\":\"chego às 9: ok?\""),"text kept whole");
-    ask("manda sms pra ana paula");check(says(ask("cancelar"),"cancelado")&&says(ask("sim"),"Não há pedido"),"text can be cancelled");
-    ask("manda sms pra ana paula: oi");host.phone.disconnected();check(says(ask("sim"),"Nada foi enviado"),"link lost before sim");
+    ask("manda sms pra isabel paula: chego às 9: ok?");ask("sim");check(says(sent("sms"),"\"msg\":\"chego às 9: ok?\""),"text kept whole");
+    ask("manda sms pra isabel paula");check(says(ask("cancelar"),"cancelado")&&says(ask("sim"),"Não há pedido"),"text can be cancelled");
+    ask("manda sms pra isabel paula: oi");host.phone.disconnected();check(says(ask("sim"),"Nada foi enviado"),"link lost before sim");
     check(says(ask("me avisa amanhã às 9h do pão"),"lembrete"),"a reminder is not a message");ask("cancelar");
     // Requests that were not understood.
     RequestLog &log=host.log;log.decode("lixo");check(log.ready()&&log.items().empty()&&log.morning()&&!log.takeChanged(),"unreadable file");

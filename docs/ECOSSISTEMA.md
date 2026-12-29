@@ -31,7 +31,7 @@ sistema e [atualiza o T-Deck](OTA.md). Com um aparelho só, o app abre direto na
 
 Eventos repetidos e de outros calendários são somente leitura no PDA. O que não
 cabe continua no celular; **Celular → Conexão** mostra quantos ficaram de fora.
-O celular envia ainda avisos, resposta rápida, chamadas, música, clima, hora e
+O celular envia ainda avisos, resposta rápida, chamadas, música, clima com previsão, hora e
 fuso. Avisos ficam apenas na RAM do T-Deck.
 
 ## Regras quando algo muda
@@ -77,7 +77,7 @@ envio: sem resposta em 2 minutos, ou se a conexão cair, avisa que ficou sem con
 O número e o texto não vão para o registro do app. A permissão de SMS é pedida na tela
 do T-Deck no app.
 
-Conversas: o app SMS do PDA pede `{"t":"sms-get"}`. O celular manda até 120 mensagens,
+Conversas: o app Mensagens do PDA pede `{"t":"sms-get"}`. O celular manda até 120 mensagens,
 da mais nova para a mais antiga, `{"t":"sms-msg","id":9,"tel":"...","me":false,"at":...,"msg":"...","new":true}`,
 e termina com `{"t":"sms-end","ok":true}`, ou `ok:false` sem a permissão de ler SMS.
 Até a conexão cair, cada mensagem nova segue sozinha. O PDA não grava as conversas.

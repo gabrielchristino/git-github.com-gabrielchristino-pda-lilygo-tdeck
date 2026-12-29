@@ -14,11 +14,12 @@ implementa os aplicativos pessoais e persistência na flash interna.
 | Contatos | Nome, telefone, email, observações, busca e exclusão |
 | Desenho | Arquivos, cursor pela bola, caneta, borracha, limpar e touch |
 | Relógio | Ajuste automático por GPS, celular ou manual, alarmes por dia da semana, cronômetro e temporizador |
-| Celular | Notas, contatos, agenda e alarmes iguais no celular e no relógio Tempus; avisos com resposta, chamadas, música e clima |
+| Celular | Notas, contatos, agenda e alarmes iguais no celular e no relógio Tempus; chamadas e música |
 | Calculadora | + - * /, parênteses, sinais e decimais |
 | Planilha | A1:Z100, até 512 células preenchidas por arquivo e fórmulas |
 | Ajustes | Brilho, tela por inatividade, som, salvamento e exportação para SD |
-| SMS | Conversas do celular e mensagens novas para os contatos sincronizados, com emojis |
+| Clima | Agora, hora a hora e próximos dias, recebidos do celular e guardados para ver sem ele |
+| Mensagens | WhatsApp, SMS e avisos do celular em uma lista, com resposta e emojis; SMS novo para os contatos sincronizados |
 | Diagnóstico | Em Ajustes ou pela busca: abas de bateria (tensão, carga estimada, mínimo/máximo), GPS e entradas (bola, teclado e touch) |
 | Jogos | 10 jogos: 2048, Sokoban, Campo Minado, Sudoku, Forca, Batalha Naval, Cobrinha, Senha Secreta, Caça-palavras e Masmorra; tela cheia, partidas persistentes e 384 palavras em 24 temas |
 | Mapa | Marginal Pinheiros e entorno da Zona Sul; vetores offline, busca de rua e número aproximado, zoom, movimento, nomes e GPS quando válido |
@@ -26,8 +27,9 @@ implementa os aplicativos pessoais e persistência na flash interna.
 
 ![Launcher](docs/previews/home.png)
 
-O início mostra todos os aplicativos em uma tela, com ícones coloridos, relógio
-grande e o próximo compromisso. Basta digitar: a busca procura aplicativos,
+O início mostra o dia: hora, clima, próximo compromisso, última mensagem e quatro apps
+favoritos; a barra de espaço mostra todos. O tema é claro de dia e escuro à noite.
+Basta digitar: a busca procura aplicativos,
 contatos, compromissos e notas, resolve contas e oferece anotar ou perguntar ao
 Assistente. Cada aplicativo tem sua cor na barra superior, com seta de voltar.
 

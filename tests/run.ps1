@@ -52,7 +52,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar testes do sistema.' }
     & ./build/core_test.exe
     if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes do sistema.' }
-    $assistant = 'assistant', 'assistant_talk', 'assistant_follow', 'language', 'companion', 'update', 'messages', 'sync', 'json', 'calendar_math', 'model', 'datetime', 'storage', 'expression', 'system', 'games', 'more_games' | ForEach-Object { "src/core/$_.cpp" }
+    $assistant = 'assistant', 'assistant_talk', 'assistant_follow', 'language', 'companion', 'weather', 'update', 'messages', 'sync', 'json', 'calendar_math', 'model', 'datetime', 'storage', 'expression', 'system', 'games', 'more_games' | ForEach-Object { "src/core/$_.cpp" }
     & g++ -std=c++11 -DPDA_CHAT -Wall -Wextra -Werror -I include tests/assistant_test.cpp src/apps/catalog.cpp $assistant -o build/assistant_test.exe
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar testes dos serviços do chat.' }
     & ./build/assistant_test.exe
@@ -69,16 +69,16 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar testes dos jogos.' }
     & ./build/games_test.exe
     if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes dos jogos.' }
-    & g++ -std=c++11 -Wall -Wextra -Werror -I include tests/companion_test.cpp src/core/json.cpp src/core/secure_link.cpp src/core/sync.cpp src/core/companion.cpp src/core/update.cpp src/core/messages.cpp src/core/model.cpp src/core/datetime.cpp src/core/storage.cpp src/core/system.cpp src/core/games.cpp src/core/more_games.cpp -lbcrypt -o build/companion_test.exe
+    & g++ -std=c++11 -Wall -Wextra -Werror -I include tests/companion_test.cpp src/core/json.cpp src/core/secure_link.cpp src/core/sync.cpp src/core/companion.cpp src/core/weather.cpp src/core/update.cpp src/core/messages.cpp src/core/model.cpp src/core/datetime.cpp src/core/storage.cpp src/core/system.cpp src/core/games.cpp src/core/more_games.cpp -lbcrypt -o build/companion_test.exe
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar testes da conexão com o celular.' }
     & ./build/companion_test.exe
     if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes da conexão com o celular.' }
-    & g++ -std=c++11 -Wall -Wextra -Werror -I include tests/update_test.cpp src/core/json.cpp src/core/secure_link.cpp src/core/sync.cpp src/core/companion.cpp src/core/update.cpp src/core/messages.cpp src/core/model.cpp src/core/datetime.cpp src/core/storage.cpp src/core/system.cpp src/core/games.cpp src/core/more_games.cpp -o build/update_test.exe
+    & g++ -std=c++11 -Wall -Wextra -Werror -I include tests/update_test.cpp src/core/json.cpp src/core/secure_link.cpp src/core/sync.cpp src/core/companion.cpp src/core/weather.cpp src/core/update.cpp src/core/messages.cpp src/core/model.cpp src/core/datetime.cpp src/core/storage.cpp src/core/system.cpp src/core/games.cpp src/core/more_games.cpp -o build/update_test.exe
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar testes da atualização.' }
     & ./build/update_test.exe
     if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes da atualização.' }
     # O PDA simulado usado pelos testes do aplicativo do celular (TDeckLinkTest).
-    & g++ -O2 -static -std=c++11 -Wall -Wextra -Werror -I include tests/companion_host.cpp src/core/json.cpp src/core/secure_link.cpp src/core/sync.cpp src/core/companion.cpp src/core/update.cpp src/core/messages.cpp src/core/model.cpp src/core/datetime.cpp src/core/storage.cpp src/core/system.cpp src/core/games.cpp src/core/more_games.cpp -lbcrypt -o build/companion_host.exe
+    & g++ -O2 -static -std=c++11 -Wall -Wextra -Werror -I include tests/companion_host.cpp src/core/json.cpp src/core/secure_link.cpp src/core/sync.cpp src/core/companion.cpp src/core/weather.cpp src/core/update.cpp src/core/messages.cpp src/core/model.cpp src/core/datetime.cpp src/core/storage.cpp src/core/system.cpp src/core/games.cpp src/core/more_games.cpp -lbcrypt -o build/companion_host.exe
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o PDA simulado.' }
 } finally {
     Pop-Location

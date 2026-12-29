@@ -22,7 +22,7 @@ void Workspace::extraGameScreen() {
             uint32_t bg=half==0&&g.board[p]!='.'?0x7FA3C4:0xD3E6F7;
             if(half==1&&g.status&&g.board[p]!='.') bg=0x7FA3C4;
             if(preview) bg=0xD5A152;
-            if(selected) bg=style::ink;
+            if(selected) bg=style::boardInk;
             gameTile(text,5+int(half)*160+int(i%8)*19,63+int(i/8)*19,18,18,bg,selected?0xFFFFFF:shot=='x'?0xB82424:0x21649C,active?int(i):-1);
         }
         return;
@@ -44,7 +44,7 @@ void Workspace::extraGameScreen() {
     if(kind==games::Kind::Code) {
         label(body_,"Senha Secreta",5,26,310);
         for(unsigned i=0;i<4;++i) {
-            auto *tile=gameTile(std::string(1,g.undoBoard[i]),5+int(i)*43,49,39,36,i==g.cursor?style::ink:style::card,i==g.cursor?0xFFFFFF:style::ink);
+            auto *tile=gameTile(std::string(1,g.undoBoard[i]),5+int(i)*43,49,39,36,i==g.cursor?style::boardInk:style::boardCard,i==g.cursor?0xFFFFFF:style::boardInk);
             lv_obj_set_style_text_font(lv_obj_get_child(tile,0),&lv_font_montserrat_28,0);
         }
         label(body_,g.status==1?"Acertou!":g.status==2?"Era: "+g.board:"Tentativa\n"+std::to_string(g.moves+1)+"/10",190,49,125);
@@ -62,14 +62,14 @@ void Workspace::extraGameScreen() {
         const auto path=g.undoStatus?games::searchPath(g,g.undoCursor,g.cursor):std::vector<unsigned>();
         const unsigned width=games::searchWidth(g); const bool large=g.board.size()>80;
         for(unsigned i=0;i<g.board.size();++i) {
-            uint32_t bg=g.undoBoard[i]=='1'?0x9ADBB0:style::card;
+            uint32_t bg=g.undoBoard[i]=='1'?0x9ADBB0:style::boardCard;
             if(std::find(path.begin(),path.end(),i)!=path.end()) bg=0xD5A152;
-            if(i==g.cursor) bg=style::ink;
-            auto *tile=gameTile(std::string(1,g.board[i]),(320-int(width)*(large?19:31))/2+int(i%width)*(large?19:31),27+int(i/width)*(large?16:26),large?18:30,large?15:25,bg,i==g.cursor?0xFFFFFF:style::ink,int(i));
+            if(i==g.cursor) bg=style::boardInk;
+            auto *tile=gameTile(std::string(1,g.board[i]),(320-int(width)*(large?19:31))/2+int(i%width)*(large?19:31),27+int(i/width)*(large?16:26),large?18:30,large?15:25,bg,i==g.cursor?0xFFFFFF:style::boardInk,int(i));
             lv_obj_set_style_text_font(lv_obj_get_child(tile,0),large?&lv_font_montserrat_12:&lv_font_montserrat_16,0);
         }
         if(g.status) {
-            auto *banner=gameTile("Você venceu!",60,112,200,30,style::ink,0xFFFFFF);
+            auto *banner=gameTile("Você venceu!",60,112,200,30,style::boardInk,0xFFFFFF);
             lv_obj_set_style_bg_opa(banner,LV_OPA_90,0);
         }
         return;
@@ -99,9 +99,9 @@ void Workspace::extraGameScreen() {
         const char c=g.board[i]; const bool seen=g.marks[i]=='1';
         const char glyph=c=='E'?'g':c=='B'?'m':c=='O'||c=='o'?'o':c=='T'?'t':c=='H'?'+':c=='P'?'p':c=='Q'?'e':c=='X'?'b':c=='>'?'>':' ';
         std::string text=!seen?"":i==g.cursor?"@":glyph==' '?"":std::string(1,glyph);
-        uint32_t bg=!seen?0x9AA5BD:c=='#'?style::ink:style::card;
+        uint32_t bg=!seen?0x9AA5BD:c=='#'?style::boardInk:style::boardCard;
         if(i==g.cursor) bg=g.undoSeed?0x8ABBD2:0xD5A152;
-        const uint32_t ink=games::dungeonEnemy(c)?(c=='B'?0x7950A0:c=='O'||c=='o'?0x963E24:0xB82424):style::ink;
+        const uint32_t ink=games::dungeonEnemy(c)?(c=='B'?0x7950A0:c=='O'||c=='o'?0x963E24:0xB82424):style::boardInk;
         auto *tile=gameTile(text,left+int(i%width)*16,top+int(i/width)*14,15,13,bg,ink);
         if(lv_obj_get_child_cnt(tile)) {
             auto *caption=lv_obj_get_child(tile,0);

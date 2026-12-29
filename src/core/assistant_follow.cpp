@@ -84,7 +84,7 @@ std::string Assistant::messageTalk(System &sys, const std::string &raw) {
     auto at = [&](size_t k) { return k < t.size() ? t[k].text : std::string(); };
     if (listed(t[0].text, "responde responda responder")) {
         reply = true; if (at(i) == "ai") ++i;
-        size_t k = i; if (listed(at(k), "a o ao")) ++k; // "a mensagem da Marina"
+        size_t k = i; if (listed(at(k), "a o ao")) ++k; // "a mensagem da Tamires"
         if (channelAt(k)) i = listed(at(k + 1), "de da do") ? k + 2 : k + 1;
     } else if (listed(t[0].text, "manda mande mandar envia envie enviar escreve escreva escrever")) {
         if (listed(at(i), "um uma")) ++i;
@@ -120,9 +120,9 @@ std::string Assistant::messageTalk(System &sys, const std::string &raw) {
         if (contacts.empty()) for (const auto &c : sys.state.contacts) if (named(c.name, query)) contacts.push_back(&c);
         return notice || !contacts.empty();
     };
-    if (i >= t.size() && !reply && !start) return tell ? "" : "Para quem? Exemplo: manda sms pra Marina: já vou.";
+    if (i >= t.size() && !reply && !start) return tell ? "" : "Para quem? Exemplo: manda sms pra Tamires: já vou.";
     bool found = look(std::min(end, t.size()));
-    if (!found && !tell && !start) { // "responde Marina chego em 10 minutos"
+    if (!found && !tell && !start) { // "responde Tamires chego em 10 minutos"
         const std::string full = name;
         for (size_t last = std::min(t.size(), i + 5); last > i && !found; --last) if ((found = look(last))) text = last < t.size() ? after(raw, t[last - 1].end) : "";
         if (!found) name = full;

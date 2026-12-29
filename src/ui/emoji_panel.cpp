@@ -142,13 +142,16 @@ void Shell::emojiDraw(lv_event_t *event) {
     const int tabs = int(pda_emoji_pages()) + 1; box(0, panelTop, 320, tabHeight, style::card, 0);
     for (int i = 0; i < tabs; ++i) {
         const int left = i * 320 / tabs, width = (i + 1) * 320 / tabs - left;
-        if (unsigned(i) == self->emojiPage_) box(left + 2, panelTop + 2, width - 4, tabHeight - 4, self->emojiCell_ < 0 ? style::accent() : style::surface, 8);
+        if (unsigned(i) == self->emojiPage_) {
+            if (self->emojiCell_ < 0) { box(left, panelTop, width, tabHeight, style::ink, 10); box(left + 3, panelTop + 3, width - 6, tabHeight - 6, style::surface, 7); }
+            else box(left + 2, panelTop + 2, width - 4, tabHeight - 4, style::surface, 8);
+        }
         picture(i ? pda_emoji_code(unsigned(i - 1), 0) : clockTab, left + (width - side) / 2, panelTop + (tabHeight - side) / 2);
     }
     for (int i = 0; i < columns * rows; ++i) {
         const auto code = self->emojiAt(unsigned(i)); if (!code) break;
         const int x = i % columns * cell, y = panelTop + tabHeight + i / columns * cell;
-        if (i == self->emojiCell_) box(x, y, cell, cell, style::accent(), 8);
+        if (i == self->emojiCell_) { box(x, y, cell, cell, style::ink, 9); box(x + 3, y + 3, cell - 6, cell - 6, style::surface, 6); }
         picture(code, x + (cell - side) / 2, y + (cell - side) / 2);
     }
 }

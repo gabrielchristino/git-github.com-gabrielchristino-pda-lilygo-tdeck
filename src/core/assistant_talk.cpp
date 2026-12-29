@@ -88,7 +88,7 @@ std::string Assistant::talk(System &sys, const std::string &raw) {
     if (!(r = smallTalk(sys, t)).empty()) return r;
     if (!(r = deviceTalk(sys, t)).empty()) return r;
     if (!(r = contactTalk(sys, raw, t)).empty()) return r;
-    if (!(r = phoneTalk(t, raw.find('?') != std::string::npos)).empty()) return r;
+    if (!(r = phoneTalk(sys, t, raw.find('?') != std::string::npos)).empty()) return r;
     if (!(r = noteTalk(sys, raw, t)).empty()) return r;
     if (!(r = alarmTalk(sys, raw)).empty()) return r;
     if (!(r = timerTalk(sys, t)).empty()) return r;
@@ -144,7 +144,7 @@ std::string Assistant::deviceTalk(System &sys, const Tokens &t) {
     }
     return "";
 }
-std::string Assistant::phoneTalk(const Tokens &t, bool question) {
+std::string Assistant::phoneTalk(System &sys, const Tokens &t, bool question) {
     auto *phone = host_ ? host_->companion() : nullptr; if (!phone) return "";
     const char offline[] = "O celular não está conectado agora. Abra o app Celular para ver a conexão.";
     const char musicWords[] = "musica musicas faixa som volume play pause pausa pausar toca tocar toque tocando continua continuar proxima proximo pula pular passa passar anterior volta voltar aumenta aumentar "
@@ -165,6 +165,17 @@ std::string Assistant::phoneTalk(const Tokens &t, bool question) {
     }
     if (has(t, "tempo clima temperatura chover chuva chove chovendo previsao frio calor graus") && !has(t, "quanto falta") &&
         fits(t, "tempo clima temperatura chover chuva chove chovendo previsao frio calor graus vai fazer fazendo faz fora hoje amanha como qual quantos muito sol sair guarda-chuva levar celular")) {
+        // The forecast answers for any of its days, with or without the phone.
+        const auto &f = phone->forecast(); const int zone = sys.state.preferences.timezoneMinutes; Forecast::Now now;
+        const auto *day = f.valid && sys.clockValid() ? f.day(dateKey(addDays(fromUtc(sys.utc(), zone), has(t, "amanha") ? 1 : 0)), zone) : nullptr;
+        if (day) {
+            const bool tomorrow = has(t, "amanha"); const int rain = tomorrow ? day->rain : f.rainAhead(sys.utc(), zone); std::string out;
+            if (!tomorrow && f.now(sys.utc(), now)) out = "Agora: " + std::to_string(now.temp) + "°, " + lowerAscii(weatherText(now.code)) + ".\n";
+            out += std::string(tomorrow ? "Amanhã: " : "Hoje: ") + "de " + std::to_string(day->low) + "° a " + std::to_string(day->high) + "°";
+            if (tomorrow) out += std::string(", ") + lowerAscii(weatherText(day->code));
+            out += ".\nChance de chuva: " + std::to_string(rain) + "%.";
+            return out + (tomorrow || phone->online() ? "" : "\nDado da última conexão.");
+        }
         const auto &w = phone->weather(); if (!w.valid) return phone->online() ? "O celular ainda não enviou a previsão." : offline;
         std::string out = "Agora: " + std::to_string(w.temp) + "°" + (w.text.empty() ? "" : ", " + w.text) + ".\nHoje: de " + std::to_string(w.low) + "° a " + std::to_string(w.high) + "°.";
         if (has(t, "amanha")) out += "\nO celular só me envia o tempo de hoje.";
@@ -191,7 +202,7 @@ std::string Assistant::phoneTalk(const Tokens &t, bool question) {
             std::string body = n.text; if (body.size() > 160) { size_t end = 157; while (end && (uint8_t(body[end]) & 0xc0) == 0x80) --end; body = body.substr(0, end) + "..."; }
             out += "\n" + n.title + (n.app == n.title ? "" : " (" + n.app + ")") + (body.empty() ? "" : ": " + body); phone->read(n.id); ++shown;
         }
-        if (notices.size() > shown) out += "\nMais " + std::to_string(notices.size() - shown) + " no app Celular.";
+        if (notices.size() > shown) out += "\nMais " + std::to_string(notices.size() - shown) + " no app Mensagens.";
         return out;
     }
     return "";
@@ -200,7 +211,7 @@ std::string Assistant::openTalk(const Tokens &t) {
     static const struct { const char *names; AppId id; } names[] = {
         {"agenda", AppId::Agenda}, {"calendario", AppId::Calendar}, {"nota notas anotacoes", AppId::Notes}, {"desenho desenhos desenhar", AppId::Draw}, {"relogio cronometro alarmes alarme despertador", AppId::Clock},
         {"contatos contato", AppId::Contacts}, {"calculadora", AppId::Calculator}, {"planilha planilhas", AppId::Sheet}, {"diagnostico", AppId::InputTest}, {"ajustes ajuste configuracoes configuracao", AppId::Settings},
-        {"jogos jogo jogar", AppId::Games}, {"mapa mapas gps", AppId::Map}, {"bluetooth", AppId::Bluetooth}, {"celular telefone", AppId::Phone}, {"sms mensagens", AppId::Sms}};
+        {"jogos jogo jogar", AppId::Games}, {"mapa mapas gps", AppId::Map}, {"bluetooth", AppId::Bluetooth}, {"celular telefone", AppId::Phone}, {"sms mensagens", AppId::Sms}, {"clima previsao", AppId::Weather}};
     if (!host_ || !(has(t, "abre abra abrir vai ir entra entrar inicia jogar desenhar ver mostra") || t.size() == 1)) return "";
     for (const auto &n : names) if (has(t, n.names)) {
         const std::string words = std::string("abre abra abrir vai ir entra entrar inicia app aplicativo programa tela ") + n.names;
@@ -292,7 +303,7 @@ std::string Assistant::contactTalk(System &sys, const std::string &raw, Tokens t
     for (size_t i = 0; i + 2 < t.size() + 1; ++i) {
         if (!listed(t[i].text, nouns) || i + 1 >= t.size() || !listed(t[i + 1].text, "de da do das dos")) continue;
         size_t name = i + 2; if (name >= t.size()) return "";
-        if (listed(t[name].text, nouns)) continue; // "número do telefone da Marina"
+        if (listed(t[name].text, nouns)) continue; // "número do telefone da Tamires"
         for (size_t k = 0; k < i; ++k) if (!known(t[k], (std::string(nouns) + " qual quais passa passar manda e acha procura busca").c_str())) return "";
         topic_ = Topic::Contact; return api.contact(tidy(raw.substr(t[name].begin)));
     }

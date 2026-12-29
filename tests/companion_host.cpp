@@ -62,7 +62,7 @@ struct Device {
     void step(uint32_t ms) { for (; ms >= 500; ms -= 500) { now += 500; if (now % 1000 == 0) ++clock.epoch; sys->tick(now); phone->tick(now); flush(); } }
     void edit(unsigned seed) {
         std::mt19937 rng(seed); auto pick = [&](unsigned n) { return unsigned(rng() % n); };
-        static const char *words[] = {"leite", "pão", "reunião às 9", "linha 1\nlinha 2", "ção", "", "\"aspas\" \\ barra", "remédio", "Ana", "x"};
+        static const char *words[] = {"leite", "pão", "reunião às 9", "linha 1\nlinha 2", "ção", "", "\"aspas\" \\ barra", "remédio", "Isabel", "x"};
         auto word = [&] { return std::string(words[pick(10)]); };
         auto &s = sys->state; const unsigned kind = pick(4), what = pick(5);
         auto free = [&](size_t count) { size_t at = pick(unsigned(count)); return at; };

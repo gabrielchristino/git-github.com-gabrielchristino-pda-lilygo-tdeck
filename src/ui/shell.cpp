@@ -8,6 +8,7 @@
 namespace pda {
 void Shell::begin(bool touchReady, System &system) {
     system_ = &system; touchReady_ = touchReady;
+    if (!lookLoaded_) setLook("");
     focus_ = lv_group_create(); lv_group_set_wrap(focus_, false);
     lv_obj_t *screen = lv_scr_act();
     lv_obj_set_style_bg_color(screen, lv_color_hex(style::paper), 0);
@@ -48,17 +49,24 @@ void Shell::begin(bool touchReady, System &system) {
     if (!saved.home && saved.app >= 0 && size_t(saved.app) < appCount) showApp(apps[saved.app]);
     else showHome();
 }
+// Colors set once at the start; each screen sets its own when it is built.
+void Shell::applyTheme() {
+    int hour = 12; if (system_->clockValid()) hour = fromUtc(system_->utc(), system_->state.preferences.timezoneMinutes).hour;
+    style::applyTheme(hour >= 18 || hour < 6);
+    lv_obj_set_style_text_color(lv_scr_act(), lv_color_hex(style::ink), 0); lv_obj_set_style_text_color(body_, lv_color_hex(style::ink), 0);
+    lv_obj_set_style_text_color(footer_, lv_color_hex(style::muted), 0); lv_obj_set_style_bg_color(footer_, lv_color_hex(style::card), 0);
+}
 void Shell::showApp(const AppInfo &app) {
     emojiColons_ = false; closeEmoji();
 #ifdef PDA_CHAT
     leaveChat();
 #endif
-    leavePhone(); leaveSms();
+    leavePhone(); leaveSms(); leaveWeather();
     if (remote_.enable && current_ && current_->id == AppId::Bluetooth) remote_.enable(false);
     remoteStatus_ = nullptr;
     current_ = &app; diagnostic_ = nullptr; lv_label_set_text(title_, app.name);
-    homeItems_.clear(); homeClock_ = homeTitle_ = homeWhen_ = homeBadge_ = homeNotices_ = nullptr;
-    style::accent() = style::appColor(app.id);
+    clearHome();
+    style::accent() = style::appColor(app.id); applyTheme();
     lv_obj_add_flag(body_,LV_OBJ_FLAG_SCROLLABLE);
     layout(app.id==AppId::Map || (app.id==AppId::Games && system_->state.session.app==int8_t(app.id) && system_->state.session.document>=1 && system_->state.session.document<=games::count));
     auto &session = system_->state.session;
@@ -71,11 +79,11 @@ void Shell::showApp(const AppInfo &app) {
     }
     else
 #endif
-    if (app.id == AppId::Phone || app.id == AppId::Sms) {
+    if (app.id == AppId::Phone || app.id == AppId::Sms || app.id == AppId::Weather) {
         workspace_->leave(); lv_group_remove_all_objs(focus_); lv_obj_clean(body_);
         // Like the chat, never the app of a saved session.
         if (!session.home) { session.home = true; system_->changed(true); }
-        if (app.id == AppId::Sms) enterSms(); else enterPhone();
+        if (app.id == AppId::Sms) enterSms(); else if (app.id == AppId::Weather) enterWeather(); else enterPhone();
     }
     else if (app.id == AppId::Bluetooth) {
         workspace_->leave(); lv_group_remove_all_objs(focus_); lv_obj_clean(body_);
@@ -120,6 +128,7 @@ void Shell::goBack() {
 #endif
     if (phoneOpen()) { if (!phoneBack()) pendingHome_ = true; return; }
     if (smsOpen()) { if (!smsBack()) pendingHome_ = true; return; }
+    if (weatherOpen()) { pendingHome_ = true; return; }
     if (current_->id == AppId::Bluetooth) {
         if (remoteManaging_) handleRemotePeers({Action::Home, 0, 0, 0}); else pendingHome_ = true;
         return;
@@ -162,6 +171,7 @@ void Shell::handle(const InputEvent &input) {
     if (event.action == Action::Home) { goBack(); return; }
     if (phoneOpen()) { handlePhone(event); return; }
     if (smsOpen()) { handleSms(event); return; }
+    if (weatherOpen()) { handleWeather(event); return; }
     if (current_) {
         if (diagnostic_) {
             if (event.character >= '1' && event.character <= '3') selectDiagnostic(event.character - '1');
@@ -246,6 +256,7 @@ void Shell::tick() {
     if (strcmp(lv_label_get_text(time_), clock)) lv_label_set_text(time_, clock);
     if (pendingBack_) { pendingBack_ = false; if (!alert_ && !call_ && !update_) goBack(); }
     if (pendingHome_) { pendingHome_ = false; pendingItem_ = -1; if (current_) { showHome(); system_->save(); } }
+    else if (pendingFavorite_ >= 0) { const int item = pendingFavorite_; pendingFavorite_ = -1; if (!current_) toggleFavorite(size_t(item)); }
     else if (pendingItem_ >= 0) { const int item = pendingItem_; pendingItem_ = -1; if (!current_) openHomeItem(size_t(item)); }
     tickOverlays(); tickEmoji(); tickUpdate();
 #ifdef PDA_CHAT
@@ -255,6 +266,7 @@ void Shell::tick() {
 #endif
     if (phoneOpen()) tickPhone();
     else if (smsOpen()) tickSms();
+    else if (weatherOpen()) tickWeather();
     else
     if (current_ && current_->id == AppId::Bluetooth) {
         tickRemotePeers();
@@ -266,7 +278,10 @@ void Shell::tick() {
         const bool full=current_ && (current_->id==AppId::Map || (current_->id==AppId::Games && system_->state.session.document>=1 && system_->state.session.document<=games::count));
         if(full!=immersive_) layout(full);
         if (workspace_->takeEmojiRequest()) openEmoji();
+        if (workspace_->takeThemeRequest()) { applyTheme(); layout(immersive_); workspace_->redraw(); lookChanged_ = true; }
         if (workspace_->takeUpdateRequest()) openUpdate();
+        const std::string number = workspace_->takeSmsRequest();
+        if (!number.empty()) for (size_t i = 0; i < appCount; ++i) if (apps[i].id == AppId::Sms) { showApp(apps[i]); openSmsThread(phoneDigits(number)); return; }
         if (workspace_->takeDiagnosticRequest()) for (size_t i = 0; i < appCount; ++i) if (apps[i].id == AppId::InputTest) { showApp(apps[i]); return; }
         if(workspace_->takeHomeRequest()) { showHome(); system_->save(); }
     } else if (!current_) refreshHome();
@@ -284,7 +299,7 @@ void Shell::tick() {
         lv_obj_clear_flag(alert_, LV_OBJ_FLAG_SCROLLABLE);
         auto *text = lv_label_create(alert_); lv_obj_set_pos(text, 0, 28); lv_obj_set_width(text, 250); lv_label_set_text(text, system_->notification().c_str());
         auto *bell = lv_label_create(alert_); lv_label_set_text(bell, LV_SYMBOL_BELL "  Aviso"); lv_obj_set_style_text_font(bell, &pda_font_title, 0);
-        lv_obj_set_style_text_color(bell, lv_color_hex(style::accent()), 0);
+        lv_obj_set_style_text_color(bell, lv_color_hex(style::accentText()), 0);
         auto *ok = lv_btn_create(alert_); style::button(ok); style::primary(ok); lv_obj_set_size(ok, 120, 32); lv_obj_align(ok, LV_ALIGN_BOTTOM_MID, 0, 0);
         auto *textOk = lv_label_create(ok); lv_label_set_text(textOk, "OK"); lv_obj_center(textOk);
         lv_obj_add_event_cb(ok, alertClicked, LV_EVENT_CLICKED, this);

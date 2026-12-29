@@ -52,8 +52,8 @@ int main() {
     assert(!memcmp(a,b,sizeof(a)));
     assert(IntentPt::features("anote comprar material na lista", a, 3));
     assert(memcmp(a,b,sizeof(a)));
-    assert(IntentPt::features("remova o contato de Joana", a, 3));
-    assert(IntentPt::features("excluir o contato de Joana", b, 3));
+    assert(IntentPt::features("remova o contato de Isabel", a, 3));
+    assert(IntentPt::features("excluir o contato de Isabel", b, 3));
     assert(!memcmp(a,b,sizeof(a)));
     assert(IntentPt::features(boundary, workspace.data() + 1, 3));
     assert(workspace.front() == 12345 && workspace.back() == 12345);
@@ -64,7 +64,7 @@ int main() {
     assert(!IntentPt::policyAllows("Localize o numero da avenida Paulista", 4));
     assert(!IntentPt::policyAllows("Abra aplicativo de mensagens", 8));
     assert(!IntentPt::policyAllows("Qual o logaritmo de 20", 5));
-    assert(!IntentPt::policyAllows("Remova o contato de Ana", 4));
+    assert(!IntentPt::policyAllows("Remova o contato de Isabel", 4));
     assert(!IntentPt::policyAllows("Anote ovos na minha lista", 7));
     assert(IntentPt::policyAllows("Anote que minha lista esta na geladeira", 7));
     assert(IntentPt::policyAllows("Escreva que nao devo ligar o forno", 7));

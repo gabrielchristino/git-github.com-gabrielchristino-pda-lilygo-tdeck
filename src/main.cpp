@@ -212,7 +212,9 @@ void setup() {
         if (pda::hal::assetsBegin()) emoji = pda::hal::assets().part("emoji", emojiBytes);
         if (!pda_emoji_begin(emoji, emojiBytes)) Serial.println("PDA: emojis indisponiveis");
         if (!pda::maps::load(pda::hal::assets())) Serial.println("PDA: mapa indisponivel");
+        companion.restoreForecast(pda::hal::readSmall("weather"));
         shell.setEmojiRecent(pda::hal::readSmall("emoji"));
+        shell.setLook(pda::hal::readSmall("look"));
         shell.begin(pda::hal::touchAvailable(), systemState);
         shell.setBatteryStats(pda::hal::readBattery());
         pda::hal::phoneBegin(companion);
@@ -257,6 +259,8 @@ void loop() {
             pda::maps::updateGps(positioned,lat,lon,sats);
         }
         shell.tick();
+        if (companion.takeForecastChanged()) pda::hal::writeSmall("weather", companion.forecast().encode());
+        if (shell.takeLookChanged()) pda::hal::writeSmall("look", shell.look());
         if (shell.takeEmojiChanged()) pda::hal::writeSmall("emoji", shell.emojiRecent());
 #ifdef PDA_CHAT
         if (shell.requests().takeChanged()) pda::hal::writeSmall("requests", shell.requests().encode());

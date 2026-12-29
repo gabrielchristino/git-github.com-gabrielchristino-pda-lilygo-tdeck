@@ -41,12 +41,12 @@ fáceis de desfazer.
 | Alarmes | `me acorda às 6h30`, `alarme 6h45 de segunda a sexta`, `meus alarmes`, `desliga o alarme das 6h30`, `muda o alarme das 6h30 para 7h` |
 | Notas e listas | `anota aí ...`, `põe ovos na lista de compras`, `o que tem na nota compras?`, `em qual nota escrevi horta?` |
 | Timer | `conta 3 minutos`, `me avisa quando passar 5 minutos`, `timer 1 hora e 20` |
-| Contatos | `me passa o zap da Marina`, `de quem é o número 98888-1111`, `novo contato Pedro 11 94444-3333` |
+| Contatos | `me passa o zap da Tamires`, `de quem é o número 98888-1111`, `novo contato Pedro 11 94444-3333` |
 | Datas | `que dia é hoje?`, `quantos dias faltam pro natal`, `que dia vai ser daqui 10 dias` |
 | Contas | `15% de 230`, `250 + 10%`, `raiz de 144`, `3 ao quadrado` |
 | Celular conectado | `tenho alguma mensagem?`, `pausa a música`, `que música é essa?`, `como tá o tempo?`, `cadê meu celular?`, `bateria do celular` |
-| Responder | `responde a Marina que já vou`, `responde: sim` (a mensagem mais nova), `manda whatsapp pra Marina: chego já` |
-| SMS | `manda sms pra Marina: já vou`, `avisa a mãe que vou atrasar`, `sms pro 11 98888-7777: oi` |
+| Responder | `responde a Tamires que já vou`, `responde: sim` (a mensagem mais nova), `manda whatsapp pra Tamires: chego já` |
+| SMS | `manda sms pra Tamires: já vou`, `avisa a mãe que vou atrasar`, `sms pro 11 98888-7777: oi` |
 | Resumo | `como tá meu dia?`, `resumo de amanhã`, `bom dia` |
 | Continuar | depois de `o que tenho sexta?`: `e sábado?`, `cancela o segundo`, `muda o primeiro pra 16h` |
 | O que faltou | `o que você não entendeu?`, `apaga os pedidos não entendidos` |
@@ -58,7 +58,7 @@ Se nada for entendido, um erro de uma letra em palavras de comando (`lenbra`,
 ### Mensagens
 
 O celular precisa estar conectado. A prévia mostra para quem vai, por onde e o
-texto; só sai depois do `sim`. Sem texto (`manda sms pra Marina`), o chat pergunta
+texto; só sai depois do `sim`. Sem texto (`manda sms pra Tamires`), o chat pergunta
 o que escrever.
 
 - **Responder** usa a resposta rápida do aviso, então vale para WhatsApp e outros

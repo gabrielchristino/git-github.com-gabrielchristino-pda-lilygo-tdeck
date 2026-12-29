@@ -3,6 +3,7 @@
 #include "pda/emoji.h"
 #include <algorithm>
 namespace pda {
+namespace { constexpr uint32_t weatherEveryMs = 30 * 60000, weatherWaitMs = 60000; }
 std::string printable(const std::string &text) {
     std::string out; bool space = false, joined = false;
     for (size_t i = 0; i < text.size();) {
@@ -42,7 +43,8 @@ bool Companion::next(std::string &message) {
     if (out_.empty()) return false;
     message.swap(out_.front()); out_.pop_front(); return true;
 }
-void Companion::connected(uint32_t, int batteryPercent) {
+void Companion::connected(uint32_t now, int batteryPercent) {
+    weatherSince_ = now - weatherEveryMs; // Asked at the first tick.
     out_.clear(); online_ = true; ++revision_; battery_ = batteryPercent; sentBattery_ = -2; finding_ = false; settingsSent_ = false;
     call_ = PhoneCall(); music_ = PhoneMusic(); sync_.connected();
     // The updates of the app need the version, the assets it reads and what is already waiting for a restart.
@@ -61,7 +63,7 @@ void Companion::disconnected() {
     if (!online_) return;
     if (updater_) updater_->disconnected();
     for (const auto &x : sms_) { box_.result(x.id, SmsMessage::Unknown); post("SMS", "SMS sem confirmação", "Para " + x.name + ". A conexão caiu: confira no celular antes de repetir."); }
-    sms_.clear(); online_ = false; finding_ = false; out_.clear(); call_ = PhoneCall(); music_ = PhoneMusic(); sync_.connected(); ++revision_;
+    weatherAsked_ = false; sms_.clear(); online_ = false; finding_ = false; out_.clear(); call_ = PhoneCall(); music_ = PhoneMusic(); sync_.connected(); ++revision_;
 }
 void Companion::setBattery(int percent) {
     battery_ = percent;
@@ -174,6 +176,10 @@ void Companion::receive(const std::string &message) {
     } else if (type == "weather" && m.has("temp")) {
         weather_.valid = true; weather_.temp = int(m.integer("temp")) - 273; weather_.high = int(m.integer("hi")) - 273; weather_.low = int(m.integer("lo")) - 273;
         weather_.code = int(m.integer("code")); weather_.text = printable(m.text("txt")); weather_.place = printable(m.text("loc")); ++revision_;
+    } else if (type == "forecast") {
+        const std::string before = forecast_.encode(); weatherAsked_ = false; weatherBlocked_ = m.text("why") == "location";
+        if (forecast_.read(m) && forecast_.encode() != before) forecastChanged_ = true;
+        ++revision_;
     } else if (type == "time") setTime(m);
     else if (type == "phone") { phoneBattery_ = int(m.integer("bat", -1)); ++revision_; }
     else if (type == "cfg") setSettings(m);
@@ -182,8 +188,16 @@ void Companion::receive(const std::string &message) {
         if (m.flag("n")) system_->ring("O celular está procurando o T-Deck.", true); else if (system_->timerAlertActive()) system_->dismissNotification();
     }
 }
+void Companion::restoreForecast(const std::string &text) { json::Value m; if (json::parse(text, m)) forecast_.read(m); }
+void Companion::refreshWeather() {
+    if (!online_ || weatherAsked_) return;
+    weatherAsked_ = true; weatherSince_ = now_; ++revision_; send("{\"t\":\"weather\",\"now\":true}");
+}
 void Companion::tick(uint32_t now) {
     now_ = now; if (!online_) return;
+    // The phone looks the weather up only when its reading is old.
+    if (weatherAsked_ && uint32_t(now - weatherSince_) >= weatherWaitMs) { weatherAsked_ = false; ++revision_; }
+    if (uint32_t(now - weatherSince_) >= weatherEveryMs) { weatherSince_ = now; send("{\"t\":\"weather\"}"); }
     if (updater_) answer(updater_->tick(now));
     shareSettings();
     for (size_t i = 0; i < sms_.size(); ++i) if (uint32_t(now - sms_[i].since) >= 120000) {

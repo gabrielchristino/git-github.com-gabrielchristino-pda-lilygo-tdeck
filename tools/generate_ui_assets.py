@@ -199,6 +199,77 @@ def sms(p, c, f):
         p.box(21, y - 1, x, y + 1, 1, c)
 
 
+# Weather: drawn over a colored sky, on the same 44-unit canvas without a background.
+SUN, MOON, CLOUD, GREY = (255, 201, 60, 255), (236, 238, 255, 255), (246, 249, 255, 255), (201, 212, 232, 255)
+DROP, BOLT, FLAKE = (112, 196, 255, 255), (255, 208, 64, 255), (255, 255, 255, 255)
+
+
+def sky_sun(p, x=22, y=22, r=8.6, ray=5.2):
+    for i in range(8):
+        a = math.pi * i / 4
+        p.line([(x + (r + 3.4) * math.cos(a), y + (r + 3.4) * math.sin(a)), (x + (r + ray + 2) * math.cos(a), y + (r + ray + 2) * math.sin(a))], 2.8, SUN)
+    p.dot(x, y, r, SUN)
+
+
+def sky_moon(p, x=22, y=22, r=13):
+    p.dot(x, y, r, MOON)
+    p.dot(x + r * .52, y - r * .38, r * .86, (0, 0, 0, 0))
+
+
+def sky_cloud(p, y=0, fill=CLOUD):
+    p.dot(14, 27 + y, 7, fill); p.dot(23, 21.5 + y, 9.5, fill); p.dot(32, 27.5 + y, 6.5, fill); p.box(14, 24 + y, 32, 34 + y, 5, fill)
+
+
+def sky_drops(p, places, fill=DROP):
+    for x, y in places:
+        p.line([(x, y), (x - 1.8, y + 5)], 2.7, fill)
+
+
+def sky_partly_day(p):
+    sky_sun(p, 30, 15, 6.6, 4); sky_cloud(p, 3)
+
+
+def sky_partly_night(p):
+    sky_moon(p, 30, 14, 9.5); sky_cloud(p, 3)
+
+
+def sky_overcast(p):
+    p.dot(31, 16.5, 7, GREY); p.dot(37, 21, 4.6, GREY); p.box(28, 17, 38, 25.6, 4, GREY); sky_cloud(p, 2)
+
+
+def sky_rain(p):
+    sky_cloud(p, -5, GREY); sky_drops(p, ((15, 33), (23.5, 33), (32, 33)))
+
+
+def sky_storm(p):
+    sky_cloud(p, -6, GREY); p.poly([(24.5, 25), (17, 34.6), (21.6, 34.6), (19.4, 42), (28, 31.6), (23, 31.6)], BOLT); sky_drops(p, ((13, 32), (33, 32)))
+
+
+def sky_snow(p):
+    sky_cloud(p, -5, GREY)
+    for x, y in ((14, 34), (22.5, 38), (31, 34)):
+        p.dot(x, y, 2.3, FLAKE)
+
+
+def sky_fog(p):
+    for y, x0, x1 in ((13, 12, 33), (20, 7, 37), (27, 10, 35), (34, 15, 31)):
+        p.box(x0, y - 1.7, x1, y + 1.7, 1.7, CLOUD if y % 2 else GREY)
+
+
+# WeatherIcon order, in include/pda/weather.h.
+WEATHER = [('sun', sky_sun), ('moon', sky_moon), ('partly_day', sky_partly_day), ('partly_night', sky_partly_night), ('cloud', sky_overcast),
+           ('rain', sky_rain), ('storm', sky_storm), ('snow', sky_snow), ('fog', sky_fog)]
+
+
+def weather(p, c, f):
+    sky_sun(p, 29, 16, 6, 3.6); sky_cloud(p, 2)
+
+
+def weather_image(draw_icon):
+    picture = Image.new('RGBA', (44 * U, 44 * U), (0, 0, 0, 0))
+    draw_icon(Pen(picture)); return picture
+
+
 # AppId order. App bars use darker relatives in include/pda/ui_style.h.
 ICONS = [
     ('agenda', agenda, '2F6FED', '5B9BFF'), ('calendar', calendar, 'D93A45', 'FF6B6B'),
@@ -209,6 +280,7 @@ ICONS = [
     ('games', games, '7E3FC0', 'B277F0'), ('map', map_, '2B8A3E', '69C75B'),
     ('bluetooth', bluetooth, '0B62C4', '3C9BFF'), ('chat', chat, '6246C9', '9C7BFF'),
     ('phone', phone, '56790A', '9CCB3B'), ('sms', sms, '008577', '2FD0B5'),
+    ('weather', weather, '1F62A8', '58B0F5'),
 ]
 
 
@@ -264,12 +336,25 @@ def main():
             images.append(reduced)
     source += f'const lv_img_dsc_t *const pda_icons_36[] = {{{",".join(large)}}};\n'
     source += f'const lv_img_dsc_t *const pda_icons_24[] = {{{",".join(small)}}};\n'
+    sky = {24: [], 60: []}
+    for name, function in WEATHER:
+        image = weather_image(function)
+        for size, group in sky.items():
+            reduced = image.resize((size, size), Image.LANCZOS)
+            source += icon_source(f'sky_{name}_{size}', reduced)
+            group.append(f'&sky_{name}_{size}')
+            images.append(reduced)
+    for size, group in sky.items():
+        source += f'const lv_img_dsc_t *const pda_weather_{size}[] = {{{",".join(group)}}};\n'
     (ROOT / 'src/ui/icons.c').write_text(source, encoding='utf-8', newline='\n')
     if args.sheet:
-        sheet = Image.new('RGB', (8 * 56, 2 * 90), (30, 38, 60))
+        sheet = Image.new('RGB', (9 * 62, 3 * 90 + 110), (31, 98, 168))
         for i in range(len(ICONS)):
             for image, dy in ((images[i * 2], 6), (images[i * 2 + 1], 56)):
                 sheet.paste(image, (i % 8 * 56 + (56 - image.width) // 2, i // 8 * 90 + dy), image)
+        for i in range(len(WEATHER)):
+            for image, x, y in ((images[len(ICONS) * 2 + i * 2], i * 62 + 18, 340), (images[len(ICONS) * 2 + i * 2 + 1], i * 62, 276)):
+                sheet.paste(image, (x, y), image)
         sheet.resize((sheet.width * 2, sheet.height * 2), Image.NEAREST).save(args.sheet)
 
 

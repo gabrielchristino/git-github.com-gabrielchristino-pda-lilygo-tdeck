@@ -17,6 +17,18 @@ std::string longDate(const CivilTime &date);
 std::string when(int64_t start, int64_t now, bool clockValid, int offsetMinutes);
 std::string firstLine(const std::string &text, size_t bytes = 80);
 uint32_t avatarColor(uint32_t id);
+// Always the same color for the same name; the best known apps get their own.
+uint32_t nameColor(const std::string &name);
+std::string initial(const std::string &name);
+// "faltam 40 min", "faltam 3 h", "faltam 2 dias".
+std::string timeLeft(int64_t seconds);
+uint32_t mix(uint32_t color, uint32_t other, int percent);
+// Colored panel at the top of a screen, like the sky of the weather app. White text.
+void paintHero(lv_obj_t *object, uint32_t color);
+lv_obj_t *hero(lv_obj_t *parent, int x, int y, int width, int height, uint32_t color);
+lv_obj_t *badge(lv_obj_t *parent, const std::string &text, uint32_t color, int x, int y, int size = 27);
+// One line, cut with dots.
+lv_obj_t *line(lv_obj_t *parent, const std::string &text, const lv_font_t *font, int x, int y, int width, uint32_t color);
 // One-line message field of the conversations.
 lv_obj_t *messageField(lv_obj_t *parent, int x, int y, int width, uint32_t limit, const char *placeholder);
 // Conversation bubble, mine on the right; returns where the next one goes.

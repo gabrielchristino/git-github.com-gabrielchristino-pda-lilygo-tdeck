@@ -9,7 +9,7 @@
 namespace pda {
 namespace {
 constexpr size_t chatLimit = 160;
-const char *welcome = "Oi! Funciono sem internet. Peça do seu jeito:\n• o que tenho amanhã?\n• me lembra de ligar às 15h\n• como tá meu dia?\n• manda sms pra Marina: já vou\nDigite ajuda para ver mais.";
+const char *welcome = "Oi! Funciono sem internet. Peça do seu jeito:\n• o que tenho amanhã?\n• me lembra de ligar às 15h\n• como tá meu dia?\n• manda sms pra Tamires: já vou\nDigite ajuda para ver mais.";
 }
 // Once a day, on the first use between 5 and 12: a banner that opens the summary.
 void Shell::morningSummary() {
@@ -31,12 +31,12 @@ void Shell::buildChat() {
     lv_obj_scroll_to_y(body_,0,LV_ANIM_OFF);
     lv_obj_clear_flag(body_,LV_OBJ_FLAG_SCROLLABLE);
     chatHint_ = lv_label_create(body_); lv_obj_set_pos(chatHint_,0,0); lv_obj_set_width(chatHint_,230);
-    lv_obj_set_style_text_font(chatHint_,&lv_font_montserrat_12,0);
+    lv_obj_set_style_text_font(chatHint_,&pda_font,0);
     lv_label_set_text(chatHint_,"No aparelho, sem internet");
     auto button = [&](const char *text,int x,int y,int width,bool clear) {
         auto *b=lv_btn_create(body_); style::button(b);
         lv_obj_set_pos(b,x,y); lv_obj_set_size(b,width,clear?22:32); if(!clear) { style::primary(b); lv_obj_set_style_radius(b,16,0); }
-        lv_obj_set_style_text_font(b,&lv_font_montserrat_12,0);
+        lv_obj_set_style_text_font(b,&pda_font,0);
         lv_obj_set_user_data(b,reinterpret_cast<void *>(clear?1:0));
         lv_obj_add_event_cb(b,chatClicked,LV_EVENT_CLICKED,this);
         auto *label=lv_label_create(b); lv_label_set_text(label,text); lv_obj_center(label);

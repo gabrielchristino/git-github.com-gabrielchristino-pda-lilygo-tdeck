@@ -9,7 +9,15 @@ mesmo aviso usado pelo timer e pela agenda. Veja [áudio e diagnóstico](AUDIO.m
 
 ## Navegação
 
-No início, role a bola ou toque para escolher um aplicativo; clique ou Enter abre.
+O início mostra o dia: a hora, o **clima**, o próximo compromisso, a última mensagem
+e seus apps favoritos. Role a bola ou toque para escolher; clique ou Enter abre.
+**Todos**, ou a barra de espaço, mostra os outros apps. Lá, a barra de espaço (ou um
+toque longo) põe ou tira o app do início; cabem quatro favoritos, e um quinto entra
+no lugar do mais antigo.
+
+A **moldura grossa** mostra sempre onde você está. Um botão cheio de cor é a ação
+principal da tela ou a opção escolhida.
+
 Para ir direto, comece a digitar. A busca mostra aplicativos, contatos,
 compromissos e notas; uma conta como `12*(3+4)` já aparece resolvida. As últimas
 opções criam uma nota com o texto ou o enviam ao Assistente.
@@ -19,9 +27,12 @@ documento volta à lista e a lista volta ao início. Backspace fora de um campo 
 seta no canto da barra fazem o mesmo. No Bluetooth e no Assistente, segurar a bola
 vai direto ao início.
 
-O cartão ao lado do relógio mostra o próximo compromisso, o temporizador em
-andamento ou um aviso de salvamento; toque nele para abrir. O número no ícone da
-Agenda conta os compromissos de hoje.
+O cartão do compromisso também mostra o temporizador em andamento ou um aviso de
+salvamento. O da mensagem mostra a mais nova que você ainda não leu e quantas
+conversas esperam; Enter abre a conversa.
+
+Em **Ajustes → Tema**, escolha claro, escuro ou automático, que escurece das 18h às 6h.
+A troca automática acontece ao abrir um app ou voltar ao início.
 
 No calendário, na planilha e no desenho, a bola move o dia, célula ou cursor.
 Em todos os apps, também é possível usar **W** (cima), **A** (esquerda), **S**
@@ -30,9 +41,11 @@ No início e nas listas, as letras buscam; Shift+$ libera WASD para mover.
 No calendário, **N** cria um compromisso no dia e **H** volta a hoje.
 Enter ativa o botão ou abre um campo para escrever. Os diálogos de confirmação
 também aceitam WASD e Enter.
-Pressione `m` para usar os botões do menu; pressione `m` novamente para retornar
-ao conteúdo. Em um campo de texto, clicar a bola encerra a edição e permite
-selecionar outro campo ou botão. Clique no campo para voltar a digitar.
+O botão **•••** guarda as ações menos usadas, como **Excluir**, **Nome** e
+**Símbolos**. Na planilha e no desenho, `m` abre e fecha esse menu; no calendário,
+`m` leva aos botões e volta aos dias. Em um campo de texto, clicar a bola encerra a
+edição e permite selecionar outro campo ou botão. Clique no campo para voltar a
+digitar.
 
 As telas podem rolar. O foco acompanha o item selecionado para que os botões
 fora da área visível continuem acessíveis pela bola.
@@ -53,33 +66,17 @@ Se nada for encontrado em uma lista, **Novo** usa o texto digitado como título.
 
 ## Notas e contatos
 
-Abra o app e selecione **Novo**. Notas começam com o cursor no texto; o título
-está acima. Digite e use a bola para mover o cursor. Enter adiciona linhas no
-texto. Clique para sair da edição; role para selecionar outro campo, **Símbolos**,
-**Salvar** ou **Excluir**.
+Abra o app e selecione **Novo**. As notas aparecem em cartões, a mais nova primeiro.
+A nota começa com o cursor no texto; o título está acima. Digite e use a bola para
+mover o cursor. Enter adiciona linhas no texto. Clique para sair da edição; role
+para o emoji, **•••** (símbolos, excluir) ou **Salvar**.
 
-Notas e campos de contato são salvos automaticamente. **Salvar** encerra a edição
-e volta à lista. Excluir pede confirmação. Nas listas, digitar filtra os itens.
+Um contato abre em uma ficha, com **Editar**, **SMS** e **Excluir**.
 
-## Símbolos e português
-
-A paleta **Símbolos** permite escolher `=`, operadores, números e letras como
-`á`, `ã`, `ç`, `ê` pela bola. O caractere entra no cursor do último campo usado.
-Não é necessário que o teclado físico tenha uma tecla dedicada para esse símbolo.
-
-Composição opcional de pares: `_-` → `=`, `(+` → `[`, `+)` → `]`, `(-` → `<`,
-`-)` → `>`, `_#` → `^`, `_/` → barra invertida, `-/` → `%`.
-Use Ajustes para desligar se quiser escrever os pares literalmente.
-
-### Emojis
-
-Em qualquer campo de texto (notas, contatos, agenda, SMS, respostas e Assistente),
-digite `::` ou toque em 😀. No painel, a bola ou WASD escolhe, **Enter** põe o emoji,
-**Espaço** põe e deixa o painel aberto, e **1 a 7** trocam de aba; a primeira guarda os
-usados há pouco. Segure a bola ou apague para fechar. Os mais novos que a fonte
-aparecem como um contorno, e as bandeiras, como as letras do país.
-
-## Agenda e calendário
+A **Agenda** mostra em cima o próximo compromisso e quanto falta para ele; abaixo,
+os outros por dia: hoje, amanhã, esta semana e depois. A cor separa compromissos
+(azul), os do dia todo (verde) e os lembretes do relógio (laranja). Enter abre o
+compromisso inteiro, com **Editar** e **Excluir**.
 
 Ajuste a hora em **Relógio** antes de usar lembretes. Em **Agenda**, crie um item,
 preencha título e início no formato `DD/MM/AAAA HH:MM`. Fim e notas são opcionais.
@@ -87,17 +84,18 @@ Use minutos de antecedência no lembrete; `-1` desliga. **Salvar** valida os dad
 Um rascunho com data incompleta permanece salvo para continuar depois, mas só
 vira o horário efetivo do evento após confirmar **Salvar**.
 
-O calendário marca dias com eventos usando `*`. A bola move um dia na horizontal
-e uma semana na vertical; Enter abre o dia. O botão **Mês** retorna à visão mensal.
+O calendário sublinha os dias com eventos e mostra ao lado os do dia escolhido. A
+bola move um dia na horizontal e uma semana na vertical; Enter abre o dia. O botão
+**Mês** retorna à visão mensal.
 Use `m` para acessar mudança de mês e **Hoje**. Agenda e calendário usam os mesmos
 eventos. Alarmes mostram um aviso em qualquer app e usam som se habilitado.
 
 ## Desenho
 
 Crie um desenho. Role para mover o cursor; clique para alternar caneta ligada ou
-cursor livre. Pressione `m` para acessar **Borr.**, **Nome**, **Limpar** e **Lista**.
-Touch desenha diretamente. O cursor colorido não faz parte do arquivo salvo.
-Para excluir o arquivo, abra **Nome** e selecione **Excluir**. Limpar e excluir
+cursor livre. `b` alterna a borracha. Pressione `m` para **Nome**, **Limpar**,
+**Excluir** e **Lista**, que mostra os desenhos em miniatura. Touch desenha
+diretamente. O cursor colorido não faz parte do arquivo salvo. Limpar e excluir
 pedem confirmação. Os traços são salvos automaticamente.
 
 ## Planilha e calculadora
@@ -114,7 +112,8 @@ Digite números, texto ou fórmulas como `=A1+B1` e `=SUM(A1:A5)`. A grade mostr
 resultado, enquanto a faixa superior mostra o conteúdo original da célula.
 Símbolos estão disponíveis no editor. As fórmulas são preservadas ao reiniciar.
 Na calculadora, digite a expressão e pressione Enter; o mesmo avaliador aritmético
-é usado. Funções de célula exigem uma planilha.
+é usado. As últimas contas ficam na tela até desligar; escolha uma para usá-la de
+novo. Funções de célula exigem uma planilha.
 
 ## Jogos
 
@@ -130,9 +129,11 @@ no Campo Minado, Enter abre e F marca bandeira. [Controles completos](JOGOS.md).
 
 ## Relógio e bateria
 
-Use **Ajustar hora** para data/hora local. O fuso padrão é UTC−3, alterável em
+As abas são Relógio, Alarmes, Cronômetro e Timer; as teclas `1` a `4` trocam. A
+primeira mostra o próximo alarme. Use **Ajustar** para data/hora local. O fuso padrão é UTC−3, alterável em
 Ajustes como minutos de diferença de UTC. O relógio não pressupõe conexão de rede.
-Cronômetro tem iniciar/pausa e zerar; temporizador recebe duração em minutos.
+Cronômetro tem iniciar/pausa e zerar; o timer tem tempos prontos, e **Outro** recebe a duração em
+minutos.
 
 A tela pode apagar por inatividade sem encerrar os apps. A primeira ação apenas
 acorda a tela. O aparelho continua funcionando pela bateria se ela estiver
@@ -151,17 +152,35 @@ cinco minutos com o PDA ligado, mesmo com a tela apagada.
 ## Celular e relógio
 
 O app **Celular** liga o PDA ao Gadgetbridge e deixa notas, contatos, agenda e
-alarmes iguais no T-Deck, no celular e no Tempus. Teclas: `1`-`3` trocam de aba;
-em um aviso com resposta, basta começar a escrever; em Música, espaço toca ou
-pausa, `N` e `B` trocam a faixa. Numa chamada, a bola escolhe entre atender,
-silenciar e recusar; a conversa fica no celular. Veja [ECOSSISTEMA.md](ECOSSISTEMA.md).
+alarmes iguais no T-Deck, no celular e no Tempus. Teclas: `1` e `2` trocam entre
+Música e Conexão; em Música, espaço toca ou pausa, `N` e `B` trocam a faixa. Numa
+chamada, a bola escolhe entre atender, silenciar e recusar; a conversa fica no
+celular. Veja [ECOSSISTEMA.md](ECOSSISTEMA.md).
 
-### SMS
+### Clima
 
-O app **SMS** mostra as conversas do celular e envia mensagens pelo chip dele.
-**N** abre os contatos que têm telefone: digite para buscar, ou digite um número.
-Na conversa, **Enter** envia, sem outra confirmação. O balão mostra se saiu.
-Para ver as conversas, toque em **Permitir** na tela do T-Deck no app do celular.
+O cartão ao lado da hora mostra a temperatura, a máxima e a mínima, e abre o app
+**Clima**: agora, as próximas horas e os próximos dias, com máxima, mínima e
+chance de chuva, além de vento, umidade, UV e horários do sol. A bola para os
+lados anda pelas horas; para cima e para baixo, pela página. **R** pede uma
+leitura nova.
+
+A previsão vem do celular a cada meia hora, pela localização aproximada dele.
+Se o app pedir a localização, toque em **Clima** na tela do Tempus no celular. A
+última previsão fica guardada: longe do celular, a temperatura de agora passa a
+ser a prevista para a hora.
+
+### Mensagens
+
+O app **Mensagens** junta WhatsApp, SMS e os outros avisos do celular em uma lista, da
+mais nova para a mais antiga. A cor mostra o app, a bolinha marca o que falta ler e
+os avisos da mesma conversa ficam juntos. Em um aviso com resposta, basta começar a
+escrever. **Limpar avisos** tira todos daqui e do celular; os SMS ficam.
+
+**N** escreve um SMS, enviado pelo chip do celular: abre os contatos que têm telefone;
+digite para buscar, ou digite um número. Na conversa de SMS, **Enter** envia, sem outra
+confirmação. O balão mostra se saiu. Para ver os SMS, toque em **Permitir** na tela do
+T-Deck no app do celular.
 Elas ficam só na memória do T-Deck enquanto ele está ligado e voltam do celular
 quando o app abre. MMS e conversas RCS não aparecem.
 

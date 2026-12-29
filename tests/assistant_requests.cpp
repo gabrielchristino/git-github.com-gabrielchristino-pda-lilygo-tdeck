@@ -45,17 +45,17 @@ struct World {
     World() {
         sys.begin(&memory, &clock, 0); clock.epoch = at("04/11/2026 10:00"); sys.state.preferences.timezoneMinutes = -180; sys.tick(1);
         auto event = [&](const char *title, const char *when) { Appointment a; a.id = sys.state.allocateId(); a.title = title; a.start = at(when); sys.state.appointments.push_back(a); };
-        event("Reunião com João", "04/11/2026 15:00"); event("Academia", "05/11/2026 07:00"); event("Dentista", "06/11/2026 14:00"); event("Aniversário da Ana", "12/11/2026 09:00");
+        event("Reunião com João", "04/11/2026 15:00"); event("Academia", "05/11/2026 07:00"); event("Dentista", "06/11/2026 14:00"); event("Aniversário da Isabel", "12/11/2026 09:00");
         auto note = [&](const char *title, const char *text) { Note n; n.id = sys.state.allocateId(); n.title = title; n.text = text; sys.state.notes.push_back(n); };
         note("Compras", "leite, pão e café"); note("Ideias", "horta na varanda");
         auto contact = [&](const char *name, const char *phone) { Contact c; c.id = sys.state.allocateId(); c.name = name; c.phone = phone; sys.state.contacts.push_back(c); };
-        contact("Marina Souza", "11 98888-1111"); contact("Zé da Oficina", "11 3333-2222"); contact("Mãe", "11 97777-0000");
+        contact("Tamires Souza", "11 98888-1111"); contact("Zé da Oficina", "11 3333-2222"); contact("Mãe", "11 97777-0000");
         Alarm alarm; alarm.id = sys.state.allocateId(); alarm.label = "Trabalho"; alarm.hour = 6; alarm.minute = 30; alarm.days = 31; sys.state.alarms.push_back(alarm);
         host.phone.begin(sys); host.phone.connected(0, 82); chat.attach(&host);
         host.phone.receive("{\"t\":\"phone\",\"bat\":64}");
         host.phone.receive("{\"t\":\"weather\",\"temp\":297,\"hi\":301,\"lo\":291,\"code\":801,\"txt\":\"Parcialmente nublado\",\"loc\":\"Aqui\"}");
         host.phone.receive("{\"t\":\"musicinfo\",\"track\":\"Águas de Março\",\"artist\":\"Tom Jobim\"}");
-        host.phone.receive("{\"t\":\"notify\",\"id\":7,\"src\":\"WhatsApp\",\"title\":\"Marina\",\"body\":\"vamos almoçar?\",\"reply\":true}");
+        host.phone.receive("{\"t\":\"notify\",\"id\":7,\"src\":\"WhatsApp\",\"title\":\"Tamires\",\"body\":\"vamos almoçar?\",\"reply\":true}");
         drain();
     }
     int drain() {
@@ -72,6 +72,12 @@ struct World {
         return out + std::to_string(s.timerMs) + std::to_string(s.timerRunning) + std::to_string(s.preferences.brightness) + std::to_string(s.preferences.sound);
     }
     std::string ask(const std::string &text) {
+        if (text == "(previsao)") { // The phone sends the forecast: today and tomorrow.
+            const auto noon = std::to_string((long long)at("04/11/2026 12:00")), next = std::to_string((long long)at("05/11/2026 12:00"));
+            host.phone.receive("{\"t\":\"forecast\",\"at\":" + std::to_string((long long)at("04/11/2026 09:50")) + ",\"temp\":23,\"code\":800,\"hours\":[[" + noon + ",27,500,70]],\"days\":[["
+                + noon + ",28,17,500,70,0,0,8],[" + next + ",31,20,211,85,0,0,9]]}");
+            return "";
+        }
         auto reply = chat.respond(sys, text);
         return reply;
     }

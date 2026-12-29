@@ -2,6 +2,7 @@
 #include "pda/messages.h"
 #include "pda/sync.h"
 #include "pda/update.h"
+#include "pda/weather.h"
 #include <deque>
 namespace pda {
 struct PhoneNotice {
@@ -38,6 +39,12 @@ public:
     unsigned unread() const;
     const PhoneMusic &music() const { return music_; }
     const PhoneWeather &weather() const { return weather_; }
+    const Forecast &forecast() const { return forecast_; }
+    void restoreForecast(const std::string &text); // The one kept from the last connection.
+    bool takeForecastChanged() { const bool changed = forecastChanged_; forecastChanged_ = false; return changed; }
+    void refreshWeather(); // The person asks for a new reading.
+    bool weatherAsked() const { return weatherAsked_; }     // Still waiting for that reading.
+    bool weatherBlocked() const { return weatherBlocked_; } // The phone app may not see the location.
     const PhoneCall &call() const { return call_; }
     int phoneBattery() const { return phoneBattery_; }
     const SyncEngine &sync() const { return sync_; }
@@ -74,6 +81,7 @@ private:
     std::vector<PhoneNotice> notices_;
     PhoneNotice newest_;
     PhoneMusic music_; PhoneWeather weather_; PhoneCall call_;
+    Forecast forecast_; bool forecastChanged_ = false, weatherAsked_ = false, weatherBlocked_ = false; uint32_t weatherSince_ = 0;
     std::deque<std::string> out_;
     struct Sms { int64_t id; std::string name; uint32_t since; };
     std::vector<Sms> sms_;
